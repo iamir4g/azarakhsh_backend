@@ -44,6 +44,13 @@ export default buildConfig({
     meta: {
       titleSuffix: ' — ANBS',
     },
+    components: {
+      beforeDashboard: ['/components/admin/DashboardHero#DashboardHero'],
+      graphics: {
+        Icon: '/components/admin/Icon#Icon',
+        Logo: '/components/admin/Logo#Logo',
+      },
+    },
   },
   collections: [
     Users,

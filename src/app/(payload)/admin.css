@@ -1,0 +1,118 @@
+/*
+ * ANBS admin · UI kit layer
+ * ---------------------------------------------------------------------------
+ * Loaded after `@payloadcms/next/css` + `custom.scss`, so anything defined here
+ * wins over Payload's `payload-default` cascade layer.
+ *
+ * Deliberate choices:
+ *  - Tailwind's preflight is NOT imported. It would reset Payload's admin
+ *    defaults (borders, form controls, spacing) because `base` is declared
+ *    after `payload-default` in the cascade order.
+ *  - DaisyUI runs with `themes: false`. Its `--color-base-100/200/300` tokens
+ *    collide with Payload's own `--color-base-*` scale, and its
+ *    `[data-theme=...]` selectors collide with Payload's dark-mode attribute.
+ *    Its design tokens are scoped to `.anbs-ui` further down instead.
+ *  - DaisyUI global `base` rules that touch the document root (background,
+ *    scroll lock, scrollbar, svg) are excluded for the same reason.
+ */
+
+@layer theme, base, components, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme) source(none);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+
+@plugin "daisyui" {
+  prefix: "dz-";
+  logs: false;
+  themes: false;
+  exclude: ["rootcolor", "rootscrollgutter", "rootscrolllock", "scrollbar", "svg"];
+}
+
+/* Only our own admin components are scanned for utility classes. */
+@source "../../components/admin";
+
+/* ---------------------------------------------------------------------------
+ * Vazirmatn — self-hosted so the panel renders correctly on offline/IR VPS.
+ * ------------------------------------------------------------------------- */
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('/fonts/vazirmatn/Vazirmatn-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('/fonts/vazirmatn/Vazirmatn-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('/fonts/vazirmatn/Vazirmatn-SemiBold.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('/fonts/vazirmatn/Vazirmatn-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ---------------------------------------------------------------------------
+ * DaisyUI tokens — scoped to `.anbs-ui` wrappers used by our custom components.
+ * Values mirror the industrial blue/orange palette from `custom.scss`.
+ * ------------------------------------------------------------------------- */
+.anbs-ui {
+  --color-base-100: #ffffff;
+  --color-base-200: #f6f8fb;
+  --color-base-300: #e9eff5;
+  --color-base-content: #24384b;
+
+  --color-primary: #0e3350;
+  --color-primary-content: #ffffff;
+  --color-secondary: #1a5d8f;
+  --color-secondary-content: #ffffff;
+  --color-accent: #e2700f;
+  --color-accent-content: #ffffff;
+  --color-neutral: #12202e;
+  --color-neutral-content: #eef2f6;
+
+  --color-info: #1a5d8f;
+  --color-info-content: #ffffff;
+  --color-success: #1f7a4d;
+  --color-success-content: #ffffff;
+  --color-warning: #d08409;
+  --color-warning-content: #2a1c00;
+  --color-error: #c0392b;
+  --color-error-content: #ffffff;
+
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+
+  color: var(--color-base-content);
+  font-family: var(--font-body);
+}
+
+/* ---------------------------------------------------------------------------
+ * Tailwind's theme layer re-declares `--font-serif` / `--font-mono`, shadowing
+ * Payload's own tokens (which live in the earlier `payload-default` layer).
+ * Unlayered rules win over every layer, so restore Payload's values here.
+ * ------------------------------------------------------------------------- */
+:root {
+  --font-serif: Georgia, 'Bitstream Charter', 'Charis SIL', Utopia, 'URW Bookman L', serif;
+  --font-mono: 'SF Mono', Menlo, Consolas, Monaco, monospace;
+}

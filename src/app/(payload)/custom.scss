@@ -1,0 +1,289 @@
+/*
+ * ANBS admin · brand theme
+ * ---------------------------------------------------------------------------
+ * Imported by `(payload)/layout.tsx` immediately after `@payloadcms/next/css`,
+ * so it can override Payload's `payload-default` cascade layer.
+ *
+ * How Payload theming works (verified against @payloadcms/next/dist/prod/styles.css):
+ *   - Every themed colour is derived from four raw ramps declared once at
+ *     `:root` — `--color-base-*` (0 = lightest … 1000 = darkest) plus
+ *     `--color-success/warning/error/blue-*`.
+ *   - `--theme-elevation-*` and the semantic `--theme-success-*` … are just
+ *     `var(--color-*)` aliases; dark mode re-maps those aliases
+ *     (`html[data-theme=dark] { --theme-elevation-0: var(--color-base-900) }`)
+ *     instead of redefining colour values.
+ *   - `--theme-bg`, `--theme-text`, `--theme-input-bg` and
+ *     `--theme-border-color` all point at `--theme-elevation-*`.
+ *
+ * Therefore overriding the raw ramps once re-themes light AND dark mode, and
+ * every derived token follows automatically. That is all we do below.
+ *
+ * Everything lives in `@layer payload`, the layer Payload reserves for
+ * overrides and declares after `payload-default`.
+ */
+
+/*
+ * Pin the whole cascade order up front. Layer priority follows the order layers
+ * are FIRST declared across the document, and the bundler is free to emit the
+ * Payload stylesheet and this one as separate chunks in either order — a bare
+ * declaration here makes the result deterministic in both cases.
+ */
+@layer payload-default, payload, theme, base, components, utilities;
+
+/* Brand primitives — theme independent, referenced from the layers below. */
+:root {
+  --anbs-navy: #16324e;
+  --anbs-navy-deep: #0b1725;
+  --anbs-accent: #e2700f;
+  --anbs-sidebar: #0f1f2e;
+  --anbs-sidebar-text: #dbe5ee;
+  --anbs-sidebar-muted: #8ba1b9;
+  --anbs-sidebar-hover: rgba(255, 255, 255, 0.07);
+}
+
+@layer payload {
+  :root {
+    /* Typography — Persian UI font (self-hosted; see admin.css). */
+    --font-body:
+      'Vazirmatn', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+      sans-serif;
+
+    /* Softer, more modern geometry than Payload's 3/4/8px defaults. */
+    --style-radius-s: 6px;
+    --style-radius-m: 8px;
+    --style-radius-l: 12px;
+
+    /* A little more breathing room in the sidebar. */
+    --nav-width: 286px;
+
+    /* Brand-orange focus ring instead of Payload's green. */
+    --accessibility-outline: 2px solid var(--anbs-accent);
+
+    /* ---- neutral ramp: navy-tinted, 0 = lightest → 1000 = darkest ------- */
+    --color-base-0: #ffffff;
+    --color-base-50: #f7f9fc;
+    --color-base-100: #eef3f8;
+    --color-base-150: #e3eaf2;
+    --color-base-200: #d6e0eb;
+    --color-base-250: #c8d5e3;
+    --color-base-300: #b7c8d9;
+    --color-base-350: #a3b7cc;
+    --color-base-400: #8ba1b9;
+    --color-base-450: #748da7;
+    --color-base-500: #5f7a95;
+    --color-base-550: #4e6883;
+    --color-base-600: #3f5872;
+    --color-base-650: #334a63;
+    --color-base-700: #293e55;
+    --color-base-750: #203347;
+    --color-base-800: #17293b;
+    --color-base-850: #101f2f;
+    --color-base-900: #0b1725;
+    --color-base-950: #07111c;
+    --color-base-1000: #030a12;
+
+    /* ---- success: brand green ------------------------------------------ */
+    --color-success-50: #e7f6ee;
+    --color-success-100: #c9ebd9;
+    --color-success-150: #a9dfc2;
+    --color-success-200: #86d0a8;
+    --color-success-250: #62c08e;
+    --color-success-300: #40b075;
+    --color-success-350: #2a9d61;
+    --color-success-400: #1f8a53;
+    --color-success-450: #1b7a4a;
+    --color-success-500: #176a40;
+    --color-success-550: #145c38;
+    --color-success-600: #114e30;
+    --color-success-650: #0e4027;
+    --color-success-700: #0b331f;
+    --color-success-750: #082617;
+    --color-success-800: #061b10;
+    --color-success-850: #04130b;
+    --color-success-900: #030d07;
+    --color-success-950: #010704;
+
+    /* ---- warning: industrial amber ------------------------------------- */
+    --color-warning-50: #fdf6e6;
+    --color-warning-100: #fbecc8;
+    --color-warning-150: #f7dfa2;
+    --color-warning-200: #f2d078;
+    --color-warning-250: #ecbf4c;
+    --color-warning-300: #e5ad24;
+    --color-warning-350: #d99c10;
+    --color-warning-400: #c88c09;
+    --color-warning-450: #b87e08;
+    --color-warning-500: #a76f06;
+    --color-warning-550: #946005;
+    --color-warning-600: #805204;
+    --color-warning-650: #6c4404;
+    --color-warning-700: #583703;
+    --color-warning-750: #442b02;
+    --color-warning-800: #311f02;
+    --color-warning-850: #211501;
+    --color-warning-900: #140d01;
+    --color-warning-950: #0a0600;
+
+    /* ---- error: brick red ---------------------------------------------- */
+    --color-error-50: #fdeceb;
+    --color-error-100: #fbd6d3;
+    --color-error-150: #f7b8b2;
+    --color-error-200: #f29890;
+    --color-error-250: #ec786e;
+    --color-error-300: #e5594d;
+    --color-error-350: #d9463a;
+    --color-error-400: #c93a2e;
+    --color-error-450: #b93328;
+    --color-error-500: #a92c22;
+    --color-error-550: #95261d;
+    --color-error-600: #812018;
+    --color-error-650: #6c1a13;
+    --color-error-700: #58150f;
+    --color-error-750: #44100b;
+    --color-error-800: #310b08;
+    --color-error-850: #210705;
+    --color-error-900: #140403;
+    --color-error-950: #0a0202;
+
+    /* ---- blue: brand steel blue (links, "info" accents) ----------------- */
+    --color-blue-50: #ecf4fa;
+    --color-blue-100: #d6e8f5;
+    --color-blue-150: #bcd9ee;
+    --color-blue-200: #9dc7e5;
+    --color-blue-250: #7db4db;
+    --color-blue-300: #5da0d0;
+    --color-blue-350: #4290c5;
+    --color-blue-400: #2e7fb6;
+    --color-blue-450: #2373a6;
+    --color-blue-500: #1a5d8f;
+    --color-blue-550: #175181;
+    --color-blue-600: #144672;
+    --color-blue-650: #113b61;
+    --color-blue-700: #0e3050;
+    --color-blue-750: #0c2641;
+    --color-blue-800: #091d33;
+    --color-blue-850: #071526;
+    --color-blue-900: #050f1a;
+    --color-blue-950: #03080e;
+  }
+
+  /* -------------------------------------------------------------------------
+   * Sidebar chrome — always dark navy, in both light and dark admin themes.
+   * ---------------------------------------------------------------------- */
+  .nav {
+    background-color: var(--anbs-sidebar);
+    border-inline-end: 1px solid rgba(255, 255, 255, 0.08);
+    color: var(--anbs-sidebar-text);
+  }
+
+  .nav__controls {
+    color: var(--anbs-sidebar-muted);
+  }
+
+  .nav__label {
+    color: var(--anbs-sidebar-muted);
+  }
+
+  .nav__link {
+    color: var(--anbs-sidebar-text);
+    font-size: 15px;
+    line-height: 32px;
+    padding-inline: 10px;
+    margin-block: 1px;
+    border-radius: var(--style-radius-s);
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .nav__link:hover,
+  .nav__link:focus-visible {
+    background-color: var(--anbs-sidebar-hover);
+    color: #ffffff;
+  }
+
+  .nav__link.active,
+  .nav__link:has(.nav__link-indicator) {
+    color: #ffffff;
+    font-weight: 600;
+    background-color: var(--anbs-sidebar-hover);
+  }
+
+  .nav__link-indicator {
+    inset-inline-start: -12px;
+    width: 3px;
+    height: 18px;
+    border-radius: 2px;
+    background: var(--anbs-accent);
+  }
+
+  .nav-group__toggle {
+    color: var(--anbs-sidebar-muted);
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .nav-group__toggle:hover,
+  .nav-group__toggle:focus-visible {
+    color: #ffffff;
+  }
+
+  .nav-group__toggle:hover .stroke,
+  .nav-group__toggle:focus-visible .stroke {
+    stroke: #ffffff;
+  }
+
+  .nav-group__indicator svg .stroke {
+    stroke: rgba(255, 255, 255, 0.4);
+  }
+
+  /* -------------------------------------------------------------------------
+   * App header — surface bar with a hairline separator.
+   * ---------------------------------------------------------------------- */
+  .app-header {
+    background-color: var(--theme-bg);
+    border-bottom: 1px solid var(--theme-border-color);
+  }
+
+  /* -------------------------------------------------------------------------
+   * Auth screens (login, forgot/reset password, create-first-user).
+   * `.template-minimal` also has Payload's `var(--theme-bg-color)` typo in its
+   * background rule, which resolves to nothing — so the backdrop below applies.
+   * A fixed light treatment keeps the branded splash readable regardless of the
+   * admin's light/dark preference.
+   * ---------------------------------------------------------------------- */
+  .template-minimal {
+    --theme-bg: #f4f7fb;
+    --theme-text: #17293b;
+    --theme-border-color: #e3eaf2;
+    --theme-input-bg: #ffffff;
+    --theme-elevation-0: #ffffff;
+    --theme-elevation-50: #f7f9fc;
+    --theme-elevation-100: #eef3f8;
+    --theme-elevation-150: #e3eaf2;
+    --theme-elevation-200: #d6e0eb;
+    --theme-elevation-400: #8ba1b9;
+    --theme-elevation-600: #3f5872;
+    --theme-elevation-800: #17293b;
+    --theme-elevation-1000: #030a12;
+
+    background-color: #f4f7fb;
+    background-image:
+      radial-gradient(900px 480px at 10% 0%, rgba(226, 112, 15, 0.1), transparent 60%),
+      radial-gradient(900px 620px at 95% 100%, rgba(22, 50, 78, 0.12), transparent 62%),
+      linear-gradient(180deg, #ffffff 0%, #eef3f8 100%);
+  }
+
+  /* -------------------------------------------------------------------------
+   * Cards — subtle elevation to lift list/dashboard tiles off the page.
+   * ---------------------------------------------------------------------- */
+  .card {
+    box-shadow: 0 1px 2px rgba(8, 23, 36, 0.05);
+  }
+
+  .card:hover {
+    border-color: var(--theme-elevation-200);
+    box-shadow: 0 4px 14px rgba(8, 23, 36, 0.08);
+  }
+}

@@ -8,6 +8,9 @@ import React from 'react'
 
 import { importMap } from './admin/importMap.js'
 import './custom.scss'
+// ANBS brand theme (Payload token overrides) + admin UI kit (Tailwind/DaisyUI).
+// Must stay after `custom.scss` so Tailwind's utility layer has the last word.
+import './admin.css'
 
 type Args = {
   children: React.ReactNode
