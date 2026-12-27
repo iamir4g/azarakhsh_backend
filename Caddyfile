@@ -1,0 +1,23 @@
+{
+	email {$ACME_EMAIL:admin@anbsgroup.com}
+}
+
+# Backend + admin panel: https://api.anbsgroup.com
+api.anbsgroup.com {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# Direct file serving of uploaded media (optional; Payload also serves /api/media/file/*)
+	handle_path /media/* {
+		root * /srv/media
+		file_server
+	}
+
+	reverse_proxy backend:3000
+}

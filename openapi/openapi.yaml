@@ -1,0 +1,939 @@
+openapi: 3.1.0
+info:
+  title: ANBS Group REST API
+  version: 1.0.0
+  description: |
+    Public and service REST API (v1) for the ANBS corporate site and future shop.
+    Locale is always part of the path (`fa`, `en`, `ar`, `af`). Only published
+    content is exposed. Successful responses use `{ data, meta? }`; errors use
+    `{ error: { code, message, fields? } }`.
+servers:
+  - url: http://localhost:3001/api/v1
+    description: Local development
+  - url: https://api.anbsgroup.com/api/v1
+    description: Production
+tags:
+  - name: Public
+  - name: Contact
+  - name: Shop
+  - name: Internal
+paths:
+  /health:
+    get:
+      tags: [Public]
+      summary: Health check
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [status, db]
+                    properties:
+                      status: { type: string, enum: [ok, degraded] }
+                      db: { type: boolean }
+        '503':
+          description: Degraded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      status: { type: string }
+                      db: { type: boolean }
+  /redirects:
+    get:
+      tags: [Public]
+      summary: Active redirects (for frontend proxy)
+      responses:
+        '200':
+          description: List of active redirects
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Redirect' }
+
+  /{locale}/settings:
+    parameters: [{ $ref: '#/components/parameters/Locale' }]
+    get:
+      tags: [Public]
+      summary: Site settings, contact info, geo and default SEO
+      responses:
+        '200':
+          description: Settings
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Settings' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /{locale}/brands:
+    parameters: [{ $ref: '#/components/parameters/Locale' }]
+    get:
+      tags: [Public]
+      summary: List published brands
+      parameters:
+        - { $ref: '#/components/parameters/Channel' }
+      responses:
+        '200':
+          description: Brands
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Brand' }
+  /{locale}/brands/{slug}:
+    parameters:
+      - { $ref: '#/components/parameters/Locale' }
+      - { $ref: '#/components/parameters/Slug' }
+    get:
+      tags: [Public]
+      summary: Brand detail with products
+      parameters:
+        - { $ref: '#/components/parameters/Channel' }
+      responses:
+        '200':
+          description: Brand with products
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/Brand'
+                      - type: object
+                        required: [products]
+                        properties:
+                          products:
+                            type: array
+                            items: { $ref: '#/components/schemas/ProductCard' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /{locale}/categories:
+    parameters: [{ $ref: '#/components/parameters/Locale' }]
+    get:
+      tags: [Public]
+      summary: Categories tree (or flat list with `tree=0`)
+      parameters:
+        - { $ref: '#/components/parameters/Channel' }
+        - name: tree
+          in: query
+          schema: { type: string, enum: ['0', '1'], default: '1' }
+      responses:
+        '200':
+          description: Categories
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Category' }
+  /{locale}/categories/{slug}:
+    parameters:
+      - { $ref: '#/components/parameters/Locale' }
+      - { $ref: '#/components/parameters/Slug' }
+    get:
+      tags: [Public]
+      summary: Category detail with breadcrumb and children
+      parameters:
+        - { $ref: '#/components/parameters/Channel' }
+      responses:
+        '200':
+          description: Category
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Category' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /{locale}/products:
+    parameters: [{ $ref: '#/components/parameters/Locale' }]
+    get:
+      tags: [Public]
+      summary: List published products
+      parameters:
+        - { $ref: '#/components/parameters/Channel' }
+        - { name: category, in: query, schema: { type: string }, description: Category slug (includes descendants by default) }
+        - { name: includeChildren, in: query, schema: { type: string, enum: ['0', '1'], default: '1' } }
+        - { name: brand, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: sort, in: query, schema: { type: string, enum: [newest, oldest, name, name-desc] } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Products page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ProductCard' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+  /{locale}/products/{slug}:
+    parameters:
+      - { $ref: '#/components/parameters/Locale' }
+      - { $ref: '#/components/parameters/Slug' }
+    get:
+      tags: [Public]
+      summary: Product detail
+      parameters:
+        - { $ref: '#/components/parameters/Channel' }
+      responses:
+        '200':
+          description: Product
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/ProductDetail' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /{locale}/articles:
+    parameters: [{ $ref: '#/components/parameters/Locale' }]
+    get:
+      tags: [Public]
+      summary: List published articles
+      parameters:
+        - { name: category, in: query, schema: { type: string } }
+        - { name: tag, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Articles page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ArticleCard' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+  /{locale}/articles/{slug}:
+    parameters:
+      - { $ref: '#/components/parameters/Locale' }
+      - { $ref: '#/components/parameters/Slug' }
+    get:
+      tags: [Public]
+      summary: Article detail
+      responses:
+        '200':
+          description: Article
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/ArticleDetail' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /{locale}/article-categories:
+    parameters: [{ $ref: '#/components/parameters/Locale' }]
+    get:
+      tags: [Public]
+      summary: Article categories
+      responses:
+        '200':
+          description: Article categories
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ArticleCategory' }
+
+  /{locale}/contact:
+    parameters: [{ $ref: '#/components/parameters/Locale' }]
+    post:
+      tags: [Contact]
+      summary: Submit contact form
+      description: Validates input, sets rate limit (5 per 15 min per IP hash), stores in ContactSubmissions and enqueues notifications via Outbox. `website` is a honeypot and must stay empty.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContactRequest' }
+      responses:
+        '201':
+          description: Received
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [status]
+                    properties:
+                      id: { oneOf: [{ type: string }, { type: number }, { type: 'null' }] }
+                      status: { type: string, enum: [received] }
+        '400':
+          description: Invalid JSON
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: Rate limited
+          headers:
+            Retry-After:
+              schema: { type: integer }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /internal/revalidate:
+    post:
+      tags: [Internal]
+      summary: Enqueue revalidation webhook (HMAC signed)
+      description: Called by internal tooling/worker. Body signed with `REVALIDATE_SECRET`; header `X-Signature` is `sha256=<hex hmac>` of raw body.
+      parameters:
+        - name: X-Signature
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tags]
+              properties:
+                tags:
+                  type: array
+                  items: { type: string }
+                target: { type: string, enum: [site, shop, custom], default: site }
+      responses:
+        '202':
+          description: Queued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id: { oneOf: [{ type: string }, { type: number }] }
+                      queued: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /shop/{locale}/products:
+    parameters:
+      - { $ref: '#/components/parameters/Locale' }
+    get:
+      tags: [Shop]
+      summary: List products for shop channel (service token)
+      description: Same as `/{locale}/products` but forces `channel=shop`.
+      security: [{ ServiceBearer: [] }]
+      parameters:
+        - { name: category, in: query, schema: { type: string } }
+        - { name: includeChildren, in: query, schema: { type: string, enum: ['0', '1'], default: '1' } }
+        - { name: brand, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: sort, in: query, schema: { type: string, enum: [newest, oldest, name, name-desc] } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Products page
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ProductCard' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /shop/{locale}/products/{slug}:
+    parameters:
+      - { $ref: '#/components/parameters/Locale' }
+      - { $ref: '#/components/parameters/Slug' }
+    get:
+      tags: [Shop]
+      summary: Product detail for shop channel (service token)
+      security: [{ ServiceBearer: [] }]
+      responses:
+        '200':
+          description: Product
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ProductDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /shop/variants/{sku}:
+    parameters:
+      - { $ref: '#/components/parameters/Sku' }
+    get:
+      tags: [Shop]
+      summary: Variant with prices and inventory (service token, default locale fa)
+      security: [{ ServiceBearer: [] }]
+      responses:
+        '200':
+          description: Variant
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ShopVariant' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /shop/{locale}/variants/{sku}:
+    parameters:
+      - { $ref: '#/components/parameters/Locale' }
+      - { $ref: '#/components/parameters/Sku' }
+    get:
+      tags: [Shop]
+      summary: Variant with prices and inventory in a locale (service token)
+      security: [{ ServiceBearer: [] }]
+      responses:
+        '200':
+          description: Variant
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ShopVariant' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /shop/inventory:
+    get:
+      tags: [Shop]
+      summary: Inventory for a SKU (service token)
+      security: [{ ServiceBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/SkuQuery' }
+      responses:
+        '200':
+          description: Inventory
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ShopInventory' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /shop/inventory/adjust:
+    post:
+      tags: [Shop]
+      summary: Adjust inventory and append ledger movement (service token)
+      security: [{ ServiceBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sku, delta]
+              properties:
+                sku: { type: string }
+                location: { type: string, default: main }
+                delta: { type: integer }
+                reason: { type: string, enum: [sale, return, adjustment, import], default: adjustment }
+                ref: { type: string }
+                note: { type: string }
+      responses:
+        '200':
+          description: Adjusted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      sku: { type: string }
+                      location: { type: string }
+                      quantity: { type: number }
+                      movementId: { oneOf: [{ type: string }, { type: number }] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: Validation error / insufficient stock
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+components:
+  securitySchemes:
+    ServiceBearer:
+      type: http
+      scheme: bearer
+      description: '`SERVICE_TOKEN` value'
+  parameters:
+    Locale:
+      name: locale
+      in: path
+      required: true
+      schema: { type: string, enum: [fa, en, ar, af] }
+    Slug:
+      name: slug
+      in: path
+      required: true
+      schema: { type: string }
+    Sku:
+      name: sku
+      in: path
+      required: true
+      schema: { type: string }
+    SkuQuery:
+      name: sku
+      in: query
+      required: true
+      schema: { type: string }
+    Channel:
+      name: channel
+      in: query
+      schema: { type: string, enum: [site, shop], default: site }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 24 }
+  responses:
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [VALIDATION_ERROR, NOT_FOUND, RATE_LIMITED, UNAUTHORIZED, FORBIDDEN, METHOD_NOT_ALLOWED, INTERNAL]
+            message: { type: string }
+            fields:
+              type: object
+              additionalProperties: { type: string }
+    PaginationMeta:
+      type: object
+      required: [pagination]
+      properties:
+        pagination:
+          type: object
+          required: [page, limit, total, totalPages]
+          properties:
+            page: { type: integer }
+            limit: { type: integer }
+            total: { type: integer }
+            totalPages: { type: integer }
+    MediaSize:
+      type: object
+      required: [url, width, height]
+      properties:
+        url: { type: string }
+        width: { type: ['number', 'null'] }
+        height: { type: ['number', 'null'] }
+    Media:
+      type: object
+      required: [id, url, alt, sizes]
+      properties:
+        id: { oneOf: [{ type: string }, { type: number }] }
+        url: { type: string }
+        alt: { type: string }
+        caption: { type: ['string', 'null'] }
+        width: { type: ['number', 'null'] }
+        height: { type: ['number', 'null'] }
+        mimeType: { type: ['string', 'null'] }
+        filename: { type: ['string', 'null'] }
+        sizes:
+          type: object
+          properties:
+            thumbnail: { $ref: '#/components/schemas/MediaSize' }
+            card: { $ref: '#/components/schemas/MediaSize' }
+            og: { $ref: '#/components/schemas/MediaSize' }
+    Seo:
+      type: object
+      properties:
+        title: { type: ['string', 'null'] }
+        description: { type: ['string', 'null'] }
+        ogImage:
+          oneOf: [{ $ref: '#/components/schemas/Media' }, { type: 'null' }]
+        noIndex: { type: boolean }
+    LexicalRichText:
+      type: object
+      description: 'Payload Lexical rich text document (root -> children)'
+      additionalProperties: true
+    BrandRef:
+      type: object
+      required: [id, slug, name]
+      properties:
+        id: { oneOf: [{ type: string }, { type: number }] }
+        slug: { type: string }
+        name: { type: string }
+    Brand:
+      allOf:
+        - $ref: '#/components/schemas/BrandRef'
+        - type: object
+          properties:
+            logo:
+              oneOf: [{ $ref: '#/components/schemas/Media' }, { type: 'null' }]
+            description:
+              oneOf: [{ $ref: '#/components/schemas/LexicalRichText' }, { type: 'null' }]
+            website: { type: ['string', 'null'] }
+            order: { type: number }
+            seo: { $ref: '#/components/schemas/Seo' }
+    CategoryRef:
+      type: object
+      required: [id, slug, name]
+      properties:
+        id: { oneOf: [{ type: string }, { type: number }] }
+        slug: { type: string }
+        name: { type: string }
+    Category:
+      allOf:
+        - $ref: '#/components/schemas/CategoryRef'
+        - type: object
+          properties:
+            description:
+              oneOf: [{ $ref: '#/components/schemas/LexicalRichText' }, { type: 'null' }]
+            image:
+              oneOf: [{ $ref: '#/components/schemas/Media' }, { type: 'null' }]
+            parent:
+              oneOf: [{ $ref: '#/components/schemas/CategoryRef' }, { type: 'null' }]
+            order: { type: number }
+            breadcrumb:
+              type: array
+              items: { $ref: '#/components/schemas/CategoryRef' }
+            children:
+              type: array
+              items: { $ref: '#/components/schemas/Category' }
+            seo: { $ref: '#/components/schemas/Seo' }
+    ProductCard:
+      type: object
+      required: [id, slug, name, shortDescription, image, brand, category]
+      properties:
+        id: { oneOf: [{ type: string }, { type: number }] }
+        slug: { type: string }
+        name: { type: string }
+        shortDescription: { type: string }
+        image:
+          oneOf: [{ $ref: '#/components/schemas/Media' }, { type: 'null' }]
+        brand:
+          oneOf: [{ $ref: '#/components/schemas/BrandRef' }, { type: 'null' }]
+        category:
+          oneOf: [{ $ref: '#/components/schemas/CategoryRef' }, { type: 'null' }]
+        updatedAt: { type: ['string', 'null'] }
+    ProductVariantOption:
+      type: object
+      properties:
+        name: { type: string }
+        value: { type: string }
+    ProductVariant:
+      type: object
+      properties:
+        id: { oneOf: [{ type: string }, { type: number }] }
+        sku: { type: string }
+        title: { type: string }
+        options:
+          type: array
+          items: { $ref: '#/components/schemas/ProductVariantOption' }
+        status: { type: string }
+    Alternate:
+      type: object
+      properties:
+        slug: { type: string }
+        path: { type: string }
+    ProductDetail:
+      allOf:
+        - $ref: '#/components/schemas/ProductCard'
+        - type: object
+          properties:
+            description:
+              oneOf: [{ $ref: '#/components/schemas/LexicalRichText' }, { type: 'null' }]
+            gallery:
+              type: array
+              items: { $ref: '#/components/schemas/Media' }
+            specs:
+              type: array
+              items:
+                type: object
+                properties:
+                  label: { type: string }
+                  value: { type: string }
+            features:
+              type: array
+              items: { type: string }
+            datasheet:
+              oneOf: [{ $ref: '#/components/schemas/Media' }, { type: 'null' }]
+            related:
+              type: array
+              items: { $ref: '#/components/schemas/ProductCard' }
+            variants:
+              type: array
+              items: { $ref: '#/components/schemas/ProductVariant' }
+            channels:
+              type: array
+              items: { type: string }
+            seo: { $ref: '#/components/schemas/Seo' }
+            alternates:
+              type: object
+              additionalProperties: { $ref: '#/components/schemas/Alternate' }
+    ArticleCategoryRef:
+      type: object
+      required: [id, slug, name]
+      properties:
+        id: { oneOf: [{ type: string }, { type: number }] }
+        slug: { type: string }
+        name: { type: string }
+    ArticleCategory:
+      allOf:
+        - $ref: '#/components/schemas/ArticleCategoryRef'
+        - type: object
+          properties:
+            description: { type: ['string', 'null'] }
+            order: { type: number }
+            seo: { $ref: '#/components/schemas/Seo' }
+    TagRef:
+      type: object
+      required: [id, slug, name]
+      properties:
+        id: { oneOf: [{ type: string }, { type: number }] }
+        slug: { type: string }
+        name: { type: string }
+    ArticleCard:
+      type: object
+      required: [id, slug, title, excerpt]
+      properties:
+        id: { oneOf: [{ type: string }, { type: number }] }
+        slug: { type: string }
+        title: { type: string }
+        excerpt: { type: string }
+        cover:
+          oneOf: [{ $ref: '#/components/schemas/Media' }, { type: 'null' }]
+        category:
+          oneOf: [{ $ref: '#/components/schemas/ArticleCategoryRef' }, { type: 'null' }]
+        tags:
+          type: array
+          items: { $ref: '#/components/schemas/TagRef' }
+        author:
+          type: object
+          nullable: true
+          properties:
+            name: { type: ['string', 'null'] }
+        publishedAt: { type: ['string', 'null'] }
+        updatedAt: { type: ['string', 'null'] }
+    ArticleDetail:
+      allOf:
+        - $ref: '#/components/schemas/ArticleCard'
+        - type: object
+          properties:
+            content:
+              oneOf: [{ $ref: '#/components/schemas/LexicalRichText' }, { type: 'null' }]
+            related:
+              type: array
+              items: { $ref: '#/components/schemas/ArticleCard' }
+            seo: { $ref: '#/components/schemas/Seo' }
+            alternates:
+              type: object
+              additionalProperties: { $ref: '#/components/schemas/Alternate' }
+    Settings:
+      type: object
+      properties:
+        companyName: { type: ['string', 'null'] }
+        legalName: { type: ['string', 'null'] }
+        tagline: { type: ['string', 'null'] }
+        description: { type: ['string', 'null'] }
+        logo:
+          oneOf: [{ $ref: '#/components/schemas/Media' }, { type: 'null' }]
+        address: { type: ['string', 'null'] }
+        phones:
+          type: array
+          items:
+            type: object
+            properties:
+              label: { type: ['string', 'null'] }
+              number: { type: ['string', 'null'] }
+        emails:
+          type: array
+          items:
+            type: object
+            properties:
+              label: { type: ['string', 'null'] }
+              address: { type: ['string', 'null'] }
+        socials:
+          type: array
+          items:
+            type: object
+            properties:
+              platform: { type: ['string', 'null'] }
+              url: { type: ['string', 'null'] }
+        geo:
+          type: object
+          properties:
+            lat: { type: ['number', 'null'] }
+            lng: { type: ['number', 'null'] }
+            country: { type: ['string', 'null'] }
+            region: { type: ['string', 'null'] }
+            city: { type: ['string', 'null'] }
+        areaServed:
+          type: array
+          items:
+            type: object
+            properties:
+              code: { type: ['string', 'null'] }
+              name: { type: ['string', 'null'] }
+        storeUrl: { type: ['string', 'null'] }
+        storeCtaLabel: { type: ['string', 'null'] }
+        defaultSeo:
+          type: object
+          properties:
+            title: { type: ['string', 'null'] }
+            description: { type: ['string', 'null'] }
+            ogImage:
+              oneOf: [{ $ref: '#/components/schemas/Media' }, { type: 'null' }]
+    Redirect:
+      type: object
+      required: [fromPath, toPath, statusCode]
+      properties:
+        fromPath: { type: string }
+        toPath: { type: string }
+        statusCode: { type: integer, enum: [301, 302] }
+        locale: { type: ['string', 'null'] }
+    ContactRequest:
+      type: object
+      required: [name, phone, message]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 120 }
+        phone: { type: string, minLength: 5, maxLength: 30 }
+        email: { type: string, format: email }
+        subject: { type: string, maxLength: 200 }
+        message: { type: string, minLength: 5, maxLength: 5000 }
+        website: { type: string, description: Honeypot field; must be empty }
+        country: { type: string }
+        city: { type: string }
+        sourcePage: { type: string }
+        utm:
+          type: object
+          additionalProperties: { type: string }
+    ShopPrice:
+      type: object
+      properties:
+        currency: { type: string, enum: [IRR, AFN, USD, EUR, AED] }
+        channel: { type: string, enum: [site, shop] }
+        amount: { type: number }
+        compareAtAmount: { type: ['number', 'null'] }
+        taxIncluded: { type: boolean }
+    ShopInventoryItem:
+      type: object
+      properties:
+        location: { type: string }
+        quantity: { type: number }
+        reserved: { type: number }
+        available: { type: number }
+        trackStock: { type: boolean }
+        allowBackorder: { type: boolean }
+    ShopVariant:
+      type: object
+      properties:
+        variant: { $ref: '#/components/schemas/ProductVariant' }
+        product:
+          type: object
+          nullable: true
+          properties:
+            id: { oneOf: [{ type: string }, { type: number }] }
+            slug: { type: string }
+            name: { type: string }
+            status: { type: string }
+            channels:
+              type: array
+              items: { type: string }
+        prices:
+          type: array
+          items: { $ref: '#/components/schemas/ShopPrice' }
+        inventory:
+          type: array
+          items: { $ref: '#/components/schemas/ShopInventoryItem' }
+    ShopInventory:
+      type: object
+      properties:
+        sku: { type: string }
+        variantId: { oneOf: [{ type: string }, { type: number }] }
+        items:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/ShopInventoryItem'
+              - type: object
+                properties:
+                  id: { oneOf: [{ type: string }, { type: number }] }
