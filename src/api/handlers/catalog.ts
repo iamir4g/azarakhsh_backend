@@ -8,7 +8,6 @@ import {
   categoryRefFrom,
   productCardToDto,
   productDetailToDto,
-  variantToDto,
   type CategoryDto,
   type CategoryRef,
 } from '@/lib/api/dto'
@@ -350,21 +349,10 @@ export const getProduct: ApiHandler = async ({ url, locale, params }) => {
     }
   }
 
-  const variantsRes = await payload.find({
-    collection: 'product-variants',
-    locale,
-    where: { product: { equals: doc.id } },
-    depth: 0,
-    limit: 100,
-    pagination: false,
-    overrideAccess: true,
-  })
-
   const alternates = await buildAlternates(payload, 'products', doc.id, (s, loc) => `/${loc}/products/${s}`)
 
   const dto = productDetailToDto(doc, {
     related: relatedDocs.map((item) => productCardToDto(item)).filter(Boolean) as never,
-    variants: variantsRes.docs.map((v) => variantToDto(v)).filter(Boolean) as never,
     alternates,
   })
   if (!dto) return jsonError('NOT_FOUND', 'محصول موردنظر یافت نشد.', 404)

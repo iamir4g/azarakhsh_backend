@@ -109,19 +109,26 @@ describe('product mappers', () => {
     expect(detail?.alternates.en?.path).toBe('/en/products/p')
   })
 
-  it('maps variants with options', () => {
+  it('maps variants with options, price and stock', () => {
     const variant = variantToDto({
       id: 1,
       sku: 'SKU-1',
-      title: 'T',
-      options: [{ name: 'power', value: '10kVA' }],
+      barcode: '123',
+      optionValues: [{ option: 'power', value: '10kVA' }],
+      price: 1500000,
+      stock: 8,
+      reserved: 3,
     })
-    expect(variant).toEqual({
+    expect(variant).toMatchObject({
       id: 1,
       sku: 'SKU-1',
-      title: 'T',
+      barcode: '123',
       options: [{ name: 'power', value: '10kVA' }],
-      status: 'active',
+      price: 1500000,
+      stock: 8,
+      reserved: 3,
+      available: 5,
+      inStock: true,
     })
     expect(variantToDto({ id: 2 })).toBeNull()
   })

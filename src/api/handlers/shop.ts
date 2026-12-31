@@ -5,6 +5,7 @@ import { getProduct, listProducts } from '@/api/handlers/catalog'
 import type { ApiHandler } from '@/api/types'
 import { variantToDto } from '@/lib/api/dto'
 import { jsonError, jsonOk } from '@/lib/api/http'
+import type { Locale } from '@/lib/constants'
 import { getPayloadClient } from '@/lib/payload'
 
 export function isServiceAuthorized(req: Request): boolean {
@@ -24,77 +25,50 @@ function withShopChannel(req: NextRequest, url: URL): { req: NextRequest; url: U
   return { req, url: shopUrl }
 }
 
-export const getShopVariant: ApiHandler = async ({ req, locale, params }) => {
-  if (!isServiceAuthorized(req)) return unauthorized()
+type VariantRow = Record<string, unknown>
 
+/**
+ * Variants live inside the Products collection as an embedded array, so a
+ * variant is located by matching the nested `variants.sku` field.
+ */
+async function findVariantBySku(sku: string, locale: Locale) {
   const payload = await getPayloadClient()
-  const sku = params.sku
-
-  const variants = await payload.find({
-    collection: 'product-variants',
+  const result = await payload.find({
+    collection: 'products',
     locale,
-    where: { sku: { equals: sku } },
-    depth: 2,
+    where: { 'variants.sku': { equals: sku } },
+    depth: 1,
     limit: 1,
     overrideAccess: true,
   })
-  const variantDoc = variants.docs[0]
-  if (!variantDoc) return jsonError('NOT_FOUND', 'واریانت موردنظر یافت نشد.', 404)
+  const productDoc = result.docs[0]
+  if (!productDoc) return null
+  const variants = Array.isArray(productDoc.variants) ? (productDoc.variants as VariantRow[]) : []
+  const variant = variants.find((row) => row.sku === sku) ?? null
+  if (!variant) return null
+  return { payload, productDoc, variant }
+}
 
-  const variant = variantToDto(variantDoc)
+export const getShopVariant: ApiHandler = async ({ req, locale, params }) => {
+  if (!isServiceAuthorized(req)) return unauthorized()
+
+  const found = await findVariantBySku(params.sku, locale)
+  if (!found) return jsonError('NOT_FOUND', 'واریانت موردنظر یافت نشد.', 404)
+
+  const variant = variantToDto(found.variant)
   if (!variant) return jsonError('NOT_FOUND', 'واریانت موردنظر یافت نشد.', 404)
 
-  const productDoc =
-    variantDoc.product && typeof variantDoc.product === 'object'
-      ? (variantDoc.product as unknown as Record<string, unknown>)
-      : null
-
-  const pricesRes = await payload.find({
-    collection: 'prices',
-    where: {
-      and: [{ variant: { equals: variantDoc.id } }, { active: { equals: true } }],
-    },
-    depth: 0,
-    limit: 100,
-    pagination: false,
-    overrideAccess: true,
-  })
-
-  const inventoryRes = await payload.find({
-    collection: 'inventory-items',
-    where: { variant: { equals: variantDoc.id } },
-    depth: 0,
-    limit: 100,
-    pagination: false,
-    overrideAccess: true,
-  })
+  const product = found.productDoc as unknown as Record<string, unknown>
 
   return jsonOk({
     variant,
-    product: productDoc
-      ? {
-          id: productDoc.id,
-          slug: productDoc.slug,
-          name: productDoc.name,
-          status: productDoc._status,
-          channels: productDoc.channels ?? [],
-        }
-      : null,
-    prices: pricesRes.docs.map((price) => ({
-      currency: price.currency,
-      channel: price.channel,
-      amount: price.amount,
-      compareAtAmount: price.compareAtAmount ?? null,
-      taxIncluded: Boolean(price.taxIncluded),
-    })),
-    inventory: inventoryRes.docs.map((item) => ({
-      location: item.location,
-      quantity: item.quantity,
-      reserved: item.reserved ?? 0,
-      available: Math.max(0, (item.quantity ?? 0) - (item.reserved ?? 0)),
-      trackStock: Boolean(item.trackStock),
-      allowBackorder: Boolean(item.allowBackorder),
-    })),
+    product: {
+      id: product.id,
+      slug: product.slug,
+      name: product.name,
+      status: product._status,
+      channels: product.channels ?? [],
+    },
   })
 }
 
@@ -115,46 +89,30 @@ export const getShopInventory: ApiHandler = async ({ req, url }) => {
   const sku = url.searchParams.get('sku')
   if (!sku) return jsonError('VALIDATION_ERROR', 'پارامتر sku الزامی است.', 422, { sku: 'الزامی' })
 
-  const payload = await getPayloadClient()
-  const variants = await payload.find({
-    collection: 'product-variants',
-    where: { sku: { equals: sku } },
-    depth: 0,
-    limit: 1,
-    overrideAccess: true,
-  })
-  const variant = variants.docs[0]
-  if (!variant) return jsonError('NOT_FOUND', 'واریانت موردنظر یافت نشد.', 404)
+  const found = await findVariantBySku(sku, 'fa')
+  if (!found) return jsonError('NOT_FOUND', 'واریانت موردنظر یافت نشد.', 404)
 
-  const items = await payload.find({
-    collection: 'inventory-items',
-    where: { variant: { equals: variant.id } },
-    depth: 0,
-    limit: 100,
-    pagination: false,
-    overrideAccess: true,
-  })
+  const variant = variantToDto(found.variant)
+  if (!variant) return jsonError('NOT_FOUND', 'واریانت موردنظر یافت نشد.', 404)
 
   return jsonOk({
     sku,
     variantId: variant.id,
-    items: items.docs.map((item) => ({
-      id: item.id,
-      location: item.location,
-      quantity: item.quantity,
-      reserved: item.reserved ?? 0,
-      available: Math.max(0, (item.quantity ?? 0) - (item.reserved ?? 0)),
-      trackStock: Boolean(item.trackStock),
-      allowBackorder: Boolean(item.allowBackorder),
-    })),
+    productId: found.productDoc.id,
+    stock: variant.stock,
+    reserved: variant.reserved,
+    available: variant.available,
+    inStock: variant.inStock,
+    lowStockThreshold: variant.lowStockThreshold,
   })
 }
 
 const adjustSchema = z.object({
   sku: z.string().trim().min(1, 'sku الزامی است'),
-  location: z.string().trim().min(1).max(80).optional(),
   delta: z.number().int().refine((value) => value !== 0, 'delta نباید صفر باشد'),
-  reason: z.enum(['sale', 'return', 'adjustment', 'import']).default('adjustment'),
+  reason: z
+    .enum(['purchase', 'sale', 'return', 'adjustment', 'transfer_in', 'transfer_out', 'damage'])
+    .default('adjustment'),
   ref: z.string().trim().max(120).optional(),
   note: z.string().trim().max(500).optional(),
 })
@@ -178,72 +136,39 @@ export const adjustShopInventory: ApiHandler = async ({ req }) => {
     return jsonError('VALIDATION_ERROR', 'لطفاً خطاهای درخواست را برطرف کنید.', 422, fields)
   }
   const input = parsed.data
-  const location = input.location || 'main'
 
-  const payload = await getPayloadClient()
-  const variants = await payload.find({
-    collection: 'product-variants',
-    where: { sku: { equals: input.sku } },
-    depth: 0,
-    limit: 1,
-    overrideAccess: true,
-  })
-  const variant = variants.docs[0]
-  if (!variant) return jsonError('NOT_FOUND', 'واریانت موردنظر یافت نشد.', 404)
+  const found = await findVariantBySku(input.sku, 'fa')
+  if (!found) return jsonError('NOT_FOUND', 'واریانت موردنظر یافت نشد.', 404)
+  const { payload, productDoc, variant } = found
 
-  const existingItems = await payload.find({
-    collection: 'inventory-items',
-    where: {
-      and: [{ variant: { equals: variant.id } }, { location: { equals: location } }],
-    },
-    depth: 0,
-    limit: 1,
-    overrideAccess: true,
-  })
-  const existing = existingItems.docs[0]
-
-  let updatedItem
-  if (existing) {
-    const nextQuantity = (existing.quantity ?? 0) + input.delta
-    if (nextQuantity < 0) {
-      return jsonError('VALIDATION_ERROR', 'موجودی کافی نیست.', 422, {
-        delta: `موجودی فعلی ${existing.quantity ?? 0} است`,
-      })
-    }
-    updatedItem = await payload.update({
-      collection: 'inventory-items',
-      id: existing.id,
-      data: { quantity: nextQuantity },
-      overrideAccess: true,
-    })
-  } else {
-    if (input.delta < 0) {
-      return jsonError('VALIDATION_ERROR', 'برای این واریانت و انبار موجودی ثبت نشده است.', 422, {
-        delta: 'موجودی منفی مجاز نیست',
-      })
-    }
-    updatedItem = await payload.create({
-      collection: 'inventory-items',
-      data: {
-        variant: variant.id,
-        location,
-        quantity: input.delta,
-        reserved: 0,
-        trackStock: true,
-        allowBackorder: false,
-      },
-      overrideAccess: true,
+  const currentStock = Number(variant.stock ?? 0)
+  const nextStock = currentStock + input.delta
+  if (nextStock < 0) {
+    return jsonError('VALIDATION_ERROR', 'موجودی کافی نیست.', 422, {
+      delta: `موجودی فعلی ${currentStock} است`,
     })
   }
 
+  const variants = (productDoc.variants as VariantRow[]).map((row) =>
+    row.sku === input.sku ? { ...row, stock: nextStock } : row,
+  )
+  await payload.update({
+    collection: 'products',
+    id: productDoc.id,
+    data: { variants } as never,
+    overrideAccess: true,
+  })
+
   const movement = await payload.create({
-    collection: 'inventory-movements',
+    collection: 'stock-movements',
     data: {
-      variant: variant.id,
-      location,
-      delta: input.delta,
-      reason: input.reason,
-      ref: input.ref,
+      product: productDoc.id,
+      variantId: String(variant.id ?? ''),
+      sku: input.sku,
+      type: input.reason,
+      quantity: input.delta,
+      balanceAfter: nextStock,
+      reference: input.ref,
       note: input.note,
     },
     overrideAccess: true,
@@ -251,8 +176,7 @@ export const adjustShopInventory: ApiHandler = async ({ req }) => {
 
   return jsonOk({
     sku: input.sku,
-    location,
-    quantity: updatedItem.quantity,
+    stock: nextStock,
     movementId: movement.id,
   })
 }

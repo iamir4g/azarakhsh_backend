@@ -24,25 +24,3 @@ export async function enqueueProductRevalidation(
     payload.logger.error({ err: error }, 'Failed to enqueue product revalidation')
   }
 }
-
-export async function resolveVariantProductId(
-  payload: Payload,
-  variant: unknown,
-): Promise<string | number | null> {
-  const id = typeof variant === 'object' && variant !== null ? (variant as { id?: string | number }).id : variant
-  if (!id) return null
-  try {
-    const doc = await payload.findByID({
-      collection: 'product-variants',
-      id: id as string | number,
-      depth: 0,
-      overrideAccess: true,
-      disableErrors: true,
-    })
-    if (!doc) return null
-    const product = doc.product
-    return typeof product === 'object' && product !== null ? product.id : product ?? null
-  } catch {
-    return null
-  }
-}

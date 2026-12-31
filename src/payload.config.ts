@@ -9,20 +9,30 @@ import sharp from 'sharp'
 
 import { ArticleCategories } from './collections/ArticleCategories'
 import { Articles } from './collections/Articles'
+import { AuditLog } from './collections/AuditLog'
 import { Brands } from './collections/Brands'
+import { Carts } from './collections/Carts'
 import { Categories } from './collections/Categories'
 import { ContactSubmissions } from './collections/ContactSubmissions'
-import { InventoryItems } from './collections/InventoryItems'
-import { InventoryMovements } from './collections/InventoryMovements'
+import { Coupons } from './collections/Coupons'
+import { CustomerAddresses } from './collections/CustomerAddresses'
+import { Customers } from './collections/Customers'
+import { Invoices } from './collections/Invoices'
 import { Media } from './collections/Media'
 import { NotificationOutbox } from './collections/NotificationOutbox'
-import { Prices } from './collections/Prices'
+import { Notifications } from './collections/Notifications'
+import { Orders } from './collections/Orders'
+import { Payments } from './collections/Payments'
 import { Products } from './collections/Products'
-import { ProductVariants } from './collections/ProductVariants'
 import { Redirects } from './collections/Redirects'
+import { SearchSynonyms } from './collections/SearchSynonyms'
+import { ShippingMethods } from './collections/ShippingMethods'
+import { ShippingZones } from './collections/ShippingZones'
+import { StockMovements } from './collections/StockMovements'
 import { Tags } from './collections/Tags'
 import { Users } from './collections/Users'
 import { WebhookDeliveries } from './collections/WebhookDeliveries'
+import { ShopSettings } from './globals/ShopSettings'
 import { SiteSettings } from './globals/SiteSettings'
 import { LOCALES } from './lib/constants'
 
@@ -58,10 +68,6 @@ export default buildConfig({
     Brands,
     Categories,
     Products,
-    ProductVariants,
-    Prices,
-    InventoryItems,
-    InventoryMovements,
     Articles,
     ArticleCategories,
     Tags,
@@ -69,8 +75,22 @@ export default buildConfig({
     NotificationOutbox,
     WebhookDeliveries,
     Redirects,
+    // ---- فروشگاه ----
+    Customers,
+    CustomerAddresses,
+    Carts,
+    Orders,
+    Payments,
+    Invoices,
+    ShippingZones,
+    ShippingMethods,
+    Coupons,
+    StockMovements,
+    SearchSynonyms,
+    Notifications,
+    AuditLog,
   ],
-  globals: [SiteSettings],
+  globals: [SiteSettings, ShopSettings],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {

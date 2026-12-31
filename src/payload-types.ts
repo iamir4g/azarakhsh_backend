@@ -64,6 +64,7 @@ export type SupportedTimezones =
 export interface Config {
   auth: {
     users: UserAuthOperations;
+    customers: CustomerAuthOperations;
   };
   blocks: {};
   collections: {
@@ -72,10 +73,6 @@ export interface Config {
     brands: Brand;
     categories: Category;
     products: Product;
-    'product-variants': ProductVariant;
-    prices: Price;
-    'inventory-items': InventoryItem;
-    'inventory-movements': InventoryMovement;
     articles: Article;
     'article-categories': ArticleCategory;
     tags: Tag;
@@ -83,6 +80,19 @@ export interface Config {
     'notification-outbox': NotificationOutbox;
     'webhook-deliveries': WebhookDelivery;
     redirects: Redirect;
+    customers: Customer;
+    'customer-addresses': CustomerAddress;
+    carts: Cart;
+    orders: Order;
+    payments: Payment;
+    invoices: Invoice;
+    'shipping-zones': ShippingZone;
+    'shipping-methods': ShippingMethod;
+    coupons: Coupon;
+    'stock-movements': StockMovement;
+    'search-synonyms': SearchSynonym;
+    notifications: Notification;
+    'audit-log': AuditLog;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -95,10 +105,6 @@ export interface Config {
     brands: BrandsSelect<false> | BrandsSelect<true>;
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
     products: ProductsSelect<false> | ProductsSelect<true>;
-    'product-variants': ProductVariantsSelect<false> | ProductVariantsSelect<true>;
-    prices: PricesSelect<false> | PricesSelect<true>;
-    'inventory-items': InventoryItemsSelect<false> | InventoryItemsSelect<true>;
-    'inventory-movements': InventoryMovementsSelect<false> | InventoryMovementsSelect<true>;
     articles: ArticlesSelect<false> | ArticlesSelect<true>;
     'article-categories': ArticleCategoriesSelect<false> | ArticleCategoriesSelect<true>;
     tags: TagsSelect<false> | TagsSelect<true>;
@@ -106,6 +112,19 @@ export interface Config {
     'notification-outbox': NotificationOutboxSelect<false> | NotificationOutboxSelect<true>;
     'webhook-deliveries': WebhookDeliveriesSelect<false> | WebhookDeliveriesSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
+    customers: CustomersSelect<false> | CustomersSelect<true>;
+    'customer-addresses': CustomerAddressesSelect<false> | CustomerAddressesSelect<true>;
+    carts: CartsSelect<false> | CartsSelect<true>;
+    orders: OrdersSelect<false> | OrdersSelect<true>;
+    payments: PaymentsSelect<false> | PaymentsSelect<true>;
+    invoices: InvoicesSelect<false> | InvoicesSelect<true>;
+    'shipping-zones': ShippingZonesSelect<false> | ShippingZonesSelect<true>;
+    'shipping-methods': ShippingMethodsSelect<false> | ShippingMethodsSelect<true>;
+    coupons: CouponsSelect<false> | CouponsSelect<true>;
+    'stock-movements': StockMovementsSelect<false> | StockMovementsSelect<true>;
+    'search-synonyms': SearchSynonymsSelect<false> | SearchSynonymsSelect<true>;
+    notifications: NotificationsSelect<false> | NotificationsSelect<true>;
+    'audit-log': AuditLogSelect<false> | AuditLogSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -118,21 +137,41 @@ export interface Config {
     ('false' | 'none' | 'null') | false | null | ('fa' | 'en' | 'ar' | 'af') | ('fa' | 'en' | 'ar' | 'af')[];
   globals: {
     'site-settings': SiteSetting;
+    'shop-settings': ShopSetting;
   };
   globalsSelect: {
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
+    'shop-settings': ShopSettingsSelect<false> | ShopSettingsSelect<true>;
   };
   locale: 'fa' | 'en' | 'ar' | 'af';
   widgets: {
     collections: CollectionsWidget;
   };
-  user: User;
+  user: User | Customer;
   jobs: {
     tasks: unknown;
     workflows: unknown;
   };
 }
 export interface UserAuthOperations {
+  forgotPassword: {
+    email: string;
+    password: string;
+  };
+  login: {
+    email: string;
+    password: string;
+  };
+  registerFirstUser: {
+    email: string;
+    password: string;
+  };
+  unlock: {
+    email: string;
+    password: string;
+  };
+}
+export interface CustomerAuthOperations {
   forgotPassword: {
     email: string;
     password: string;
@@ -169,6 +208,8 @@ export interface User {
     | 'catalog-manager'
     | 'seo-manager'
     | 'commerce-manager'
+    | 'warehouse'
+    | 'accountant'
     | 'support'
     | 'viewer';
   active?: boolean | null;
@@ -388,8 +429,10 @@ export interface Product {
   gallery?: (number | Media)[] | null;
   specs?:
     | {
+        group?: string | null;
         label: string;
         value: string;
+        unit?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -399,6 +442,78 @@ export interface Product {
         id?: string | null;
       }[]
     | null;
+  /**
+   * کد یکتای محصول؛ برای محصول بدون واریانت همان SKU واریانت پیش‌فرض است.
+   */
+  sku?: string | null;
+  productType?: ('simple' | 'variable') | null;
+  voltageLevel?: ('LV' | 'MV' | 'HV' | 'NA') | null;
+  unit?: ('عدد' | 'متر' | 'حلقه' | 'دستگاه' | 'کیلوگرم' | 'بسته') | null;
+  /**
+   * برای محاسبه هزینه ارسال.
+   */
+  weightGrams?: number | null;
+  dimensions?: {
+    length?: number | null;
+    width?: number | null;
+    height?: number | null;
+  };
+  warrantyMonths?: number | null;
+  countryOfOrigin?: string | null;
+  hsCode?: string | null;
+  /**
+   * اگر خاموش باشد، یک واریانت پیش‌فرض با SKU محصول به‌صورت منطقی در نظر گرفته می‌شود.
+   */
+  hasVariants?: boolean | null;
+  /**
+   * مثال: آمپراژ → ۶A، ۱۰A، ۱۶A
+   */
+  variantOptions?:
+    | {
+        name: string;
+        values?:
+          | {
+              value: string;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * همه‌جا با variantId کار می‌شود؛ موجودی نمایشی = stock - reserved.
+   */
+  variants?:
+    | {
+        sku: string;
+        barcode?: string | null;
+        optionValues?:
+          | {
+              option: string;
+              value: string;
+              id?: string | null;
+            }[]
+          | null;
+        price: number;
+        wholesalePrice?: number | null;
+        compareAtPrice?: number | null;
+        costPrice?: number | null;
+        stock: number;
+        reserved?: number | null;
+        lowStockThreshold?: number | null;
+        weightGrams?: number | null;
+        image?: (number | null) | Media;
+        isActive?: boolean | null;
+        id?: string | null;
+      }[]
+    | null;
+  tags?:
+    | {
+        tag?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  isFeatured?: boolean | null;
   datasheet?: (number | null) | Media;
   relatedProducts?: (number | Product)[] | null;
   channels: ('site' | 'shop')[];
@@ -421,86 +536,6 @@ export interface Product {
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
-}
-/**
- * هر محصول می‌تواند چند واریانت (توان، سایز، رنگ…) با SKU یکتا داشته باشد.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "product-variants".
- */
-export interface ProductVariant {
-  id: number;
-  product: number | Product;
-  sku: string;
-  title: string;
-  options?:
-    | {
-        name: string;
-        value: string;
-        id?: string | null;
-      }[]
-    | null;
-  barcode?: string | null;
-  weight?: number | null;
-  dimensions?: {
-    length?: number | null;
-    width?: number | null;
-    height?: number | null;
-  };
-  status: 'active' | 'archived';
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * قیمت به‌ازای هر واریانت، ارز و کانال. مبلغ IRR به ریال ذخیره می‌شود.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "prices".
- */
-export interface Price {
-  id: number;
-  variant: number | ProductVariant;
-  currency: 'IRR' | 'AFN' | 'USD';
-  channel: 'site' | 'shop';
-  amount: number;
-  compareAtAmount?: number | null;
-  taxIncluded?: boolean | null;
-  active?: boolean | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "inventory-items".
- */
-export interface InventoryItem {
-  id: number;
-  variant: number | ProductVariant;
-  location: string;
-  quantity: number;
-  reserved?: number | null;
-  trackStock?: boolean | null;
-  allowBackorder?: boolean | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * دفتر غیرقابل تغییر حرکات موجودی (افزایش/کاهش با دلیل و مرجع).
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "inventory-movements".
- */
-export interface InventoryMovement {
-  id: number;
-  variant: number | ProductVariant;
-  location: string;
-  delta: number;
-  reason: 'sale' | 'return' | 'adjustment' | 'import';
-  ref?: string | null;
-  note?: string | null;
-  createdBy?: (number | null) | User;
-  updatedAt: string;
-  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -737,6 +772,533 @@ export interface Redirect {
   createdAt: string;
 }
 /**
+ * کاربران فروشگاه (جدا از کاربران ادمین). ورود با موبایل در فاز ۲ فعال می‌شود.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "customers".
+ */
+export interface Customer {
+  id: number;
+  phone: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  customerType: 'retail' | 'wholesale';
+  companyName?: string | null;
+  nationalId?: string | null;
+  economicCode?: string | null;
+  registrationNumber?: string | null;
+  /**
+   * فقط مشتری تأییدشده قیمت همکار را می‌بیند.
+   */
+  b2bStatus?: ('none' | 'pending' | 'approved' | 'rejected') | null;
+  b2bDocuments?:
+    | {
+        title: string;
+        file?: (number | null) | Media;
+        id?: string | null;
+      }[]
+    | null;
+  creditLimit?: number | null;
+  isActive?: boolean | null;
+  emailVerified?: boolean | null;
+  phoneVerified?: boolean | null;
+  lastLoginAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
+    | {
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+      }[]
+    | null;
+  password?: string | null;
+  collection: 'customers';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "customer-addresses".
+ */
+export interface CustomerAddress {
+  id: number;
+  customer: number | Customer;
+  title: string;
+  province: string;
+  city: string;
+  district?: string | null;
+  address: string;
+  postalCode?: string | null;
+  receiverName?: string | null;
+  receiverPhone?: string | null;
+  isDefault?: boolean | null;
+  isBilling?: boolean | null;
+  isShipping?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * یک سبد فعال به‌ازای هر مشتری. بدون سبد مهمان.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "carts".
+ */
+export interface Cart {
+  id: number;
+  customer: number | Customer;
+  items?:
+    | {
+        product?: (number | null) | Product;
+        variantId?: string | null;
+        variantSku?: string | null;
+        titleSnapshot?: string | null;
+        variantLabelSnapshot?: string | null;
+        unitPrice?: number | null;
+        quantity: number;
+        lineTotal?: number | null;
+        weightGrams?: number | null;
+        id?: string | null;
+      }[]
+    | null;
+  couponCode?: string | null;
+  shippingMethod?: (number | null) | ShippingMethod;
+  shippingCost?: number | null;
+  subtotal?: number | null;
+  discountTotal?: number | null;
+  taxTotal?: number | null;
+  grandTotal?: number | null;
+  expiresAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * روش ارسال با شرایط اعمال و نحوه محاسبه هزینه (شبیه ووکامرس).
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "shipping-methods".
+ */
+export interface ShippingMethod {
+  id: number;
+  name: string;
+  code: string;
+  zone: number | ShippingZone;
+  isActive?: boolean | null;
+  order?: number | null;
+  minOrderAmount?: number | null;
+  maxOrderAmount?: number | null;
+  minWeightGrams?: number | null;
+  maxWeightGrams?: number | null;
+  customerTypes?: ('retail' | 'wholesale')[] | null;
+  allowedCategories?: (number | Category)[] | null;
+  excludedCategories?: (number | Category)[] | null;
+  requiresPostalCode?: boolean | null;
+  calcType: 'flat' | 'weight_tiers' | 'percentage' | 'free' | 'per_item';
+  flatCost?: number | null;
+  weightTiers?:
+    | {
+        fromGrams: number;
+        toGrams: number;
+        cost: number;
+        id?: string | null;
+      }[]
+    | null;
+  percentage?: number | null;
+  minCost?: number | null;
+  maxCost?: number | null;
+  freeOverAmount?: number | null;
+  extraPerKgGrams?: number | null;
+  estimatedDaysMin?: number | null;
+  estimatedDaysMax?: number | null;
+  codAllowed?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * مناطق جغرافیایی برای قواعد ارسال (استان/شهر).
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "shipping-zones".
+ */
+export interface ShippingZone {
+  id: number;
+  name: string;
+  /**
+   * اگر خالی باشد یعنی «همه مناطق».
+   */
+  provinces?:
+    | {
+        name: string;
+        id?: string | null;
+      }[]
+    | null;
+  cities?:
+    | {
+        name: string;
+        id?: string | null;
+      }[]
+    | null;
+  isActive?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * سفارش با snapshot کامل اقلام/آدرس؛ قیمت‌ها پس از ثبت تغییر نمی‌کنند.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "orders".
+ */
+export interface Order {
+  id: number;
+  orderNumber: string;
+  customer: number | Customer;
+  customerType: 'retail' | 'wholesale';
+  items?:
+    | {
+        product?: (number | null) | Product;
+        variantId?: string | null;
+        sku?: string | null;
+        title?: string | null;
+        variantLabel?: string | null;
+        unit?: string | null;
+        unitPrice: number;
+        quantity: number;
+        lineTotal?: number | null;
+        discountShare?: number | null;
+        taxShare?: number | null;
+        weightGrams?: number | null;
+        id?: string | null;
+      }[]
+    | null;
+  amounts?: {
+    subtotal?: number | null;
+    discountTotal?: number | null;
+    shippingCost?: number | null;
+    taxRate?: number | null;
+    taxTotal?: number | null;
+    grandTotal?: number | null;
+    paidTotal?: number | null;
+    refundedTotal?: number | null;
+  };
+  shippingAddress?: {
+    title?: string | null;
+    province?: string | null;
+    city?: string | null;
+    district?: string | null;
+    address?: string | null;
+    postalCode?: string | null;
+    receiverName?: string | null;
+    receiverPhone?: string | null;
+  };
+  billingAddress?: {
+    title?: string | null;
+    province?: string | null;
+    city?: string | null;
+    address?: string | null;
+    postalCode?: string | null;
+  };
+  shippingMethod?: {
+    methodId?: string | null;
+    code?: string | null;
+    name?: string | null;
+    cost?: number | null;
+  };
+  coupon?: (number | null) | Coupon;
+  couponCodeSnapshot?: string | null;
+  paymentMethod?: ('online' | 'bank_transfer' | 'cash_on_delivery' | 'credit') | null;
+  status:
+    | 'draft'
+    | 'pending_payment'
+    | 'paid'
+    | 'processing'
+    | 'ready_to_ship'
+    | 'shipped'
+    | 'delivered'
+    | 'cancelled'
+    | 'refunded'
+    | 'failed';
+  paymentStatus: 'unpaid' | 'paid' | 'partially_paid' | 'refunded';
+  invoiceRequested?: boolean | null;
+  invoice?: (number | null) | Invoice;
+  customerNote?: string | null;
+  adminNote?: string | null;
+  trackingCode?: string | null;
+  shippedAt?: string | null;
+  deliveredAt?: string | null;
+  cancelledAt?: string | null;
+  cancelReason?: string | null;
+  stockReserved?: boolean | null;
+  stockDeducted?: boolean | null;
+  events?:
+    | {
+        status: string;
+        at?: string | null;
+        byUser?: (number | null) | User;
+        note?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "coupons".
+ */
+export interface Coupon {
+  id: number;
+  code: string;
+  description?: string | null;
+  discountType: 'percentage' | 'fixed';
+  discountValue: number;
+  maxDiscountAmount?: number | null;
+  minOrderAmount?: number | null;
+  startsAt?: string | null;
+  expiresAt?: string | null;
+  usageLimit?: number | null;
+  usageLimitPerCustomer?: number | null;
+  usedCount?: number | null;
+  applicableProducts?: (number | Product)[] | null;
+  applicableCategories?: (number | Category)[] | null;
+  excludedProducts?: (number | Product)[] | null;
+  customerTypes?: ('retail' | 'wholesale')[] | null;
+  firstOrderOnly?: boolean | null;
+  isActive?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * فاکتور رسمی / صورتحساب الکترونیکی (سامانه مؤدیان).
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "invoices".
+ */
+export interface Invoice {
+  id: number;
+  invoiceNumber: string;
+  invoiceType: 'normal' | 'return' | 'corrective';
+  order?: (number | null) | Order;
+  customer?: (number | null) | Customer;
+  issueDate?: string | null;
+  issueTime?: string | null;
+  seller?: {
+    legalName?: string | null;
+    nationalId?: string | null;
+    economicCode?: string | null;
+    registrationNumber?: string | null;
+    address?: string | null;
+    postalCode?: string | null;
+    phone?: string | null;
+  };
+  buyer?: {
+    buyerType?: ('natural' | 'legal') | null;
+    name?: string | null;
+    nationalId?: string | null;
+    economicCode?: string | null;
+    registrationNumber?: string | null;
+    address?: string | null;
+    postalCode?: string | null;
+    phone?: string | null;
+    email?: string | null;
+  };
+  items?:
+    | {
+        rowNo?: number | null;
+        productCode?: string | null;
+        description?: string | null;
+        unit?: string | null;
+        quantity?: number | null;
+        unitPrice?: number | null;
+        discount?: number | null;
+        taxRate?: number | null;
+        taxAmount?: number | null;
+        lineTotal?: number | null;
+        id?: string | null;
+      }[]
+    | null;
+  totals?: {
+    subtotal?: number | null;
+    discount?: number | null;
+    taxableAmount?: number | null;
+    taxTotal?: number | null;
+    grandTotal?: number | null;
+    paidAmount?: number | null;
+  };
+  taxRate?: number | null;
+  paymentInfo?: {
+    method?: string | null;
+    paidAt?: string | null;
+    refId?: string | null;
+    traceNo?: string | null;
+  };
+  electronicInvoice?: {
+    status?: ('not_sent' | 'queued' | 'sent' | 'accepted' | 'rejected' | 'cancelled') | null;
+    uid?: string | null;
+    taxId?: string | null;
+    sentAt?: string | null;
+    responsePayload?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    errorMessage?: string | null;
+  };
+  pdf?: (number | null) | Media;
+  status: 'draft' | 'issued' | 'cancelled' | 'voided';
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * تراکنش درگاه پرداخت. کارت PAN کامل هرگز ذخیره نمی‌شود.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payments".
+ */
+export interface Payment {
+  id: number;
+  order?: (number | null) | Order;
+  customer?: (number | null) | Customer;
+  gateway: 'saman' | 'pasargad' | 'snapppay' | 'torobpay' | 'payping' | 'manual';
+  amount: number;
+  currency?: string | null;
+  authority?: string | null;
+  refId?: string | null;
+  rrn?: string | null;
+  traceNo?: string | null;
+  cardPan?: string | null;
+  status: 'initiated' | 'redirected' | 'verified' | 'failed' | 'cancelled' | 'reversed' | 'refunded';
+  requestPayload?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  verifyPayload?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  callbackPayload?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  errorCode?: string | null;
+  errorMessage?: string | null;
+  verifiedAt?: string | null;
+  reversedAt?: string | null;
+  idempotencyKey?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * دفتر غیرقابل تغییر حرکات موجودی (افزایش/کاهش با دلیل و مرجع).
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stock-movements".
+ */
+export interface StockMovement {
+  id: number;
+  product: number | Product;
+  variantId?: string | null;
+  sku?: string | null;
+  type: 'purchase' | 'sale' | 'return' | 'adjustment' | 'transfer_in' | 'transfer_out' | 'damage';
+  quantity: number;
+  balanceAfter?: number | null;
+  reference?: string | null;
+  note?: string | null;
+  createdBy?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * مترادف‌ها در زمان جست‌وجو به کوئری اضافه می‌شوند (OR).
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "search-synonyms".
+ */
+export interface SearchSynonym {
+  id: number;
+  term: string;
+  synonyms?:
+    | {
+        value: string;
+        id?: string | null;
+      }[]
+    | null;
+  isActive?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * لاگ ایمیل/پیامک/تلگرام ارسالی مرتبط با سفارش‌ها و رویدادها.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "notifications".
+ */
+export interface Notification {
+  id: number;
+  channel: 'email' | 'sms' | 'telegram';
+  to: string;
+  subject?: string | null;
+  body?: string | null;
+  template?: string | null;
+  order?: (number | null) | Order;
+  customer?: (number | null) | Customer;
+  providerRef?: string | null;
+  status: 'queued' | 'sent' | 'failed';
+  error?: string | null;
+  sentAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * ثبت تغییرات روی کالکشن‌های حساس (ایجاد/ویرایش/حذف).
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "audit-log".
+ */
+export interface AuditLog {
+  id: number;
+  action: string;
+  collectionSlug?: string | null;
+  docId?: string | null;
+  user?: (number | null) | User;
+  diff?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  note?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -781,22 +1343,6 @@ export interface PayloadLockedDocument {
         value: number | Product;
       } | null)
     | ({
-        relationTo: 'product-variants';
-        value: number | ProductVariant;
-      } | null)
-    | ({
-        relationTo: 'prices';
-        value: number | Price;
-      } | null)
-    | ({
-        relationTo: 'inventory-items';
-        value: number | InventoryItem;
-      } | null)
-    | ({
-        relationTo: 'inventory-movements';
-        value: number | InventoryMovement;
-      } | null)
-    | ({
         relationTo: 'articles';
         value: number | Article;
       } | null)
@@ -823,12 +1369,69 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'redirects';
         value: number | Redirect;
+      } | null)
+    | ({
+        relationTo: 'customers';
+        value: number | Customer;
+      } | null)
+    | ({
+        relationTo: 'customer-addresses';
+        value: number | CustomerAddress;
+      } | null)
+    | ({
+        relationTo: 'carts';
+        value: number | Cart;
+      } | null)
+    | ({
+        relationTo: 'orders';
+        value: number | Order;
+      } | null)
+    | ({
+        relationTo: 'payments';
+        value: number | Payment;
+      } | null)
+    | ({
+        relationTo: 'invoices';
+        value: number | Invoice;
+      } | null)
+    | ({
+        relationTo: 'shipping-zones';
+        value: number | ShippingZone;
+      } | null)
+    | ({
+        relationTo: 'shipping-methods';
+        value: number | ShippingMethod;
+      } | null)
+    | ({
+        relationTo: 'coupons';
+        value: number | Coupon;
+      } | null)
+    | ({
+        relationTo: 'stock-movements';
+        value: number | StockMovement;
+      } | null)
+    | ({
+        relationTo: 'search-synonyms';
+        value: number | SearchSynonym;
+      } | null)
+    | ({
+        relationTo: 'notifications';
+        value: number | Notification;
+      } | null)
+    | ({
+        relationTo: 'audit-log';
+        value: number | AuditLog;
       } | null);
   globalSlug?: string | null;
-  user: {
-    relationTo: 'users';
-    value: number | User;
-  };
+  user:
+    | {
+        relationTo: 'users';
+        value: number | User;
+      }
+    | {
+        relationTo: 'customers';
+        value: number | Customer;
+      };
   updatedAt: string;
   createdAt: string;
 }
@@ -838,10 +1441,15 @@ export interface PayloadLockedDocument {
  */
 export interface PayloadPreference {
   id: number;
-  user: {
-    relationTo: 'users';
-    value: number | User;
-  };
+  user:
+    | {
+        relationTo: 'users';
+        value: number | User;
+      }
+    | {
+        relationTo: 'customers';
+        value: number | Customer;
+      };
   key?: string | null;
   value?:
     | {
@@ -1029,8 +1637,10 @@ export interface ProductsSelect<T extends boolean = true> {
   specs?:
     | T
     | {
+        group?: T;
         label?: T;
         value?: T;
+        unit?: T;
         id?: T;
       };
   features?:
@@ -1039,6 +1649,65 @@ export interface ProductsSelect<T extends boolean = true> {
         text?: T;
         id?: T;
       };
+  sku?: T;
+  productType?: T;
+  voltageLevel?: T;
+  unit?: T;
+  weightGrams?: T;
+  dimensions?:
+    | T
+    | {
+        length?: T;
+        width?: T;
+        height?: T;
+      };
+  warrantyMonths?: T;
+  countryOfOrigin?: T;
+  hsCode?: T;
+  hasVariants?: T;
+  variantOptions?:
+    | T
+    | {
+        name?: T;
+        values?:
+          | T
+          | {
+              value?: T;
+              id?: T;
+            };
+        id?: T;
+      };
+  variants?:
+    | T
+    | {
+        sku?: T;
+        barcode?: T;
+        optionValues?:
+          | T
+          | {
+              option?: T;
+              value?: T;
+              id?: T;
+            };
+        price?: T;
+        wholesalePrice?: T;
+        compareAtPrice?: T;
+        costPrice?: T;
+        stock?: T;
+        reserved?: T;
+        lowStockThreshold?: T;
+        weightGrams?: T;
+        image?: T;
+        isActive?: T;
+        id?: T;
+      };
+  tags?:
+    | T
+    | {
+        tag?: T;
+        id?: T;
+      };
+  isFeatured?: T;
   datasheet?: T;
   relatedProducts?: T;
   channels?: T;
@@ -1060,78 +1729,6 @@ export interface ProductsSelect<T extends boolean = true> {
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "product-variants_select".
- */
-export interface ProductVariantsSelect<T extends boolean = true> {
-  product?: T;
-  sku?: T;
-  title?: T;
-  options?:
-    | T
-    | {
-        name?: T;
-        value?: T;
-        id?: T;
-      };
-  barcode?: T;
-  weight?: T;
-  dimensions?:
-    | T
-    | {
-        length?: T;
-        width?: T;
-        height?: T;
-      };
-  status?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "prices_select".
- */
-export interface PricesSelect<T extends boolean = true> {
-  variant?: T;
-  currency?: T;
-  channel?: T;
-  amount?: T;
-  compareAtAmount?: T;
-  taxIncluded?: T;
-  active?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "inventory-items_select".
- */
-export interface InventoryItemsSelect<T extends boolean = true> {
-  variant?: T;
-  location?: T;
-  quantity?: T;
-  reserved?: T;
-  trackStock?: T;
-  allowBackorder?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "inventory-movements_select".
- */
-export interface InventoryMovementsSelect<T extends boolean = true> {
-  variant?: T;
-  location?: T;
-  delta?: T;
-  reason?: T;
-  ref?: T;
-  note?: T;
-  createdBy?: T;
-  updatedAt?: T;
-  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1291,6 +1888,458 @@ export interface RedirectsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "customers_select".
+ */
+export interface CustomersSelect<T extends boolean = true> {
+  phone?: T;
+  firstName?: T;
+  lastName?: T;
+  customerType?: T;
+  companyName?: T;
+  nationalId?: T;
+  economicCode?: T;
+  registrationNumber?: T;
+  b2bStatus?: T;
+  b2bDocuments?:
+    | T
+    | {
+        title?: T;
+        file?: T;
+        id?: T;
+      };
+  creditLimit?: T;
+  isActive?: T;
+  emailVerified?: T;
+  phoneVerified?: T;
+  lastLoginAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  email?: T;
+  resetPasswordToken?: T;
+  resetPasswordExpiration?: T;
+  salt?: T;
+  hash?: T;
+  resetPasswordRequestedAt?: T;
+  loginAttempts?: T;
+  lockUntil?: T;
+  sessions?:
+    | T
+    | {
+        id?: T;
+        createdAt?: T;
+        expiresAt?: T;
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "customer-addresses_select".
+ */
+export interface CustomerAddressesSelect<T extends boolean = true> {
+  customer?: T;
+  title?: T;
+  province?: T;
+  city?: T;
+  district?: T;
+  address?: T;
+  postalCode?: T;
+  receiverName?: T;
+  receiverPhone?: T;
+  isDefault?: T;
+  isBilling?: T;
+  isShipping?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "carts_select".
+ */
+export interface CartsSelect<T extends boolean = true> {
+  customer?: T;
+  items?:
+    | T
+    | {
+        product?: T;
+        variantId?: T;
+        variantSku?: T;
+        titleSnapshot?: T;
+        variantLabelSnapshot?: T;
+        unitPrice?: T;
+        quantity?: T;
+        lineTotal?: T;
+        weightGrams?: T;
+        id?: T;
+      };
+  couponCode?: T;
+  shippingMethod?: T;
+  shippingCost?: T;
+  subtotal?: T;
+  discountTotal?: T;
+  taxTotal?: T;
+  grandTotal?: T;
+  expiresAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "orders_select".
+ */
+export interface OrdersSelect<T extends boolean = true> {
+  orderNumber?: T;
+  customer?: T;
+  customerType?: T;
+  items?:
+    | T
+    | {
+        product?: T;
+        variantId?: T;
+        sku?: T;
+        title?: T;
+        variantLabel?: T;
+        unit?: T;
+        unitPrice?: T;
+        quantity?: T;
+        lineTotal?: T;
+        discountShare?: T;
+        taxShare?: T;
+        weightGrams?: T;
+        id?: T;
+      };
+  amounts?:
+    | T
+    | {
+        subtotal?: T;
+        discountTotal?: T;
+        shippingCost?: T;
+        taxRate?: T;
+        taxTotal?: T;
+        grandTotal?: T;
+        paidTotal?: T;
+        refundedTotal?: T;
+      };
+  shippingAddress?:
+    | T
+    | {
+        title?: T;
+        province?: T;
+        city?: T;
+        district?: T;
+        address?: T;
+        postalCode?: T;
+        receiverName?: T;
+        receiverPhone?: T;
+      };
+  billingAddress?:
+    | T
+    | {
+        title?: T;
+        province?: T;
+        city?: T;
+        address?: T;
+        postalCode?: T;
+      };
+  shippingMethod?:
+    | T
+    | {
+        methodId?: T;
+        code?: T;
+        name?: T;
+        cost?: T;
+      };
+  coupon?: T;
+  couponCodeSnapshot?: T;
+  paymentMethod?: T;
+  status?: T;
+  paymentStatus?: T;
+  invoiceRequested?: T;
+  invoice?: T;
+  customerNote?: T;
+  adminNote?: T;
+  trackingCode?: T;
+  shippedAt?: T;
+  deliveredAt?: T;
+  cancelledAt?: T;
+  cancelReason?: T;
+  stockReserved?: T;
+  stockDeducted?: T;
+  events?:
+    | T
+    | {
+        status?: T;
+        at?: T;
+        byUser?: T;
+        note?: T;
+        id?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payments_select".
+ */
+export interface PaymentsSelect<T extends boolean = true> {
+  order?: T;
+  customer?: T;
+  gateway?: T;
+  amount?: T;
+  currency?: T;
+  authority?: T;
+  refId?: T;
+  rrn?: T;
+  traceNo?: T;
+  cardPan?: T;
+  status?: T;
+  requestPayload?: T;
+  verifyPayload?: T;
+  callbackPayload?: T;
+  errorCode?: T;
+  errorMessage?: T;
+  verifiedAt?: T;
+  reversedAt?: T;
+  idempotencyKey?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "invoices_select".
+ */
+export interface InvoicesSelect<T extends boolean = true> {
+  invoiceNumber?: T;
+  invoiceType?: T;
+  order?: T;
+  customer?: T;
+  issueDate?: T;
+  issueTime?: T;
+  seller?:
+    | T
+    | {
+        legalName?: T;
+        nationalId?: T;
+        economicCode?: T;
+        registrationNumber?: T;
+        address?: T;
+        postalCode?: T;
+        phone?: T;
+      };
+  buyer?:
+    | T
+    | {
+        buyerType?: T;
+        name?: T;
+        nationalId?: T;
+        economicCode?: T;
+        registrationNumber?: T;
+        address?: T;
+        postalCode?: T;
+        phone?: T;
+        email?: T;
+      };
+  items?:
+    | T
+    | {
+        rowNo?: T;
+        productCode?: T;
+        description?: T;
+        unit?: T;
+        quantity?: T;
+        unitPrice?: T;
+        discount?: T;
+        taxRate?: T;
+        taxAmount?: T;
+        lineTotal?: T;
+        id?: T;
+      };
+  totals?:
+    | T
+    | {
+        subtotal?: T;
+        discount?: T;
+        taxableAmount?: T;
+        taxTotal?: T;
+        grandTotal?: T;
+        paidAmount?: T;
+      };
+  taxRate?: T;
+  paymentInfo?:
+    | T
+    | {
+        method?: T;
+        paidAt?: T;
+        refId?: T;
+        traceNo?: T;
+      };
+  electronicInvoice?:
+    | T
+    | {
+        status?: T;
+        uid?: T;
+        taxId?: T;
+        sentAt?: T;
+        responsePayload?: T;
+        errorMessage?: T;
+      };
+  pdf?: T;
+  status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "shipping-zones_select".
+ */
+export interface ShippingZonesSelect<T extends boolean = true> {
+  name?: T;
+  provinces?:
+    | T
+    | {
+        name?: T;
+        id?: T;
+      };
+  cities?:
+    | T
+    | {
+        name?: T;
+        id?: T;
+      };
+  isActive?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "shipping-methods_select".
+ */
+export interface ShippingMethodsSelect<T extends boolean = true> {
+  name?: T;
+  code?: T;
+  zone?: T;
+  isActive?: T;
+  order?: T;
+  minOrderAmount?: T;
+  maxOrderAmount?: T;
+  minWeightGrams?: T;
+  maxWeightGrams?: T;
+  customerTypes?: T;
+  allowedCategories?: T;
+  excludedCategories?: T;
+  requiresPostalCode?: T;
+  calcType?: T;
+  flatCost?: T;
+  weightTiers?:
+    | T
+    | {
+        fromGrams?: T;
+        toGrams?: T;
+        cost?: T;
+        id?: T;
+      };
+  percentage?: T;
+  minCost?: T;
+  maxCost?: T;
+  freeOverAmount?: T;
+  extraPerKgGrams?: T;
+  estimatedDaysMin?: T;
+  estimatedDaysMax?: T;
+  codAllowed?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "coupons_select".
+ */
+export interface CouponsSelect<T extends boolean = true> {
+  code?: T;
+  description?: T;
+  discountType?: T;
+  discountValue?: T;
+  maxDiscountAmount?: T;
+  minOrderAmount?: T;
+  startsAt?: T;
+  expiresAt?: T;
+  usageLimit?: T;
+  usageLimitPerCustomer?: T;
+  usedCount?: T;
+  applicableProducts?: T;
+  applicableCategories?: T;
+  excludedProducts?: T;
+  customerTypes?: T;
+  firstOrderOnly?: T;
+  isActive?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stock-movements_select".
+ */
+export interface StockMovementsSelect<T extends boolean = true> {
+  product?: T;
+  variantId?: T;
+  sku?: T;
+  type?: T;
+  quantity?: T;
+  balanceAfter?: T;
+  reference?: T;
+  note?: T;
+  createdBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "search-synonyms_select".
+ */
+export interface SearchSynonymsSelect<T extends boolean = true> {
+  term?: T;
+  synonyms?:
+    | T
+    | {
+        value?: T;
+        id?: T;
+      };
+  isActive?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "notifications_select".
+ */
+export interface NotificationsSelect<T extends boolean = true> {
+  channel?: T;
+  to?: T;
+  subject?: T;
+  body?: T;
+  template?: T;
+  order?: T;
+  customer?: T;
+  providerRef?: T;
+  status?: T;
+  error?: T;
+  sentAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "audit-log_select".
+ */
+export interface AuditLogSelect<T extends boolean = true> {
+  action?: T;
+  collectionSlug?: T;
+  docId?: T;
+  user?: T;
+  diff?: T;
+  note?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv_select".
  */
 export interface PayloadKvSelect<T extends boolean = true> {
@@ -1387,6 +2436,60 @@ export interface SiteSetting {
   createdAt?: string | null;
 }
 /**
+ * تنظیمات مالی، شمارنده سفارش/فاکتور، درگاه‌ها و قواعد B2B.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "shop-settings".
+ */
+export interface ShopSetting {
+  id: number;
+  company?: {
+    legalName?: string | null;
+    brandName?: string | null;
+    nationalId?: string | null;
+    economicCode?: string | null;
+    registrationNumber?: string | null;
+    address?: string | null;
+    postalCode?: string | null;
+    phone?: string | null;
+    email?: string | null;
+    logo?: (number | null) | Media;
+    signature?: (number | null) | Media;
+  };
+  currency?: ('IRR' | 'AFN' | 'USD') | null;
+  displayUnit?: string | null;
+  taxRate?: number | null;
+  taxIncluded?: boolean | null;
+  orderNumberPrefix?: string | null;
+  orderNumberCounter?: number | null;
+  orderNumberYear?: number | null;
+  invoiceNumberPrefix?: string | null;
+  invoiceNumberCounter?: number | null;
+  paymentGateways?:
+    | {
+        gateway: string;
+        title: string;
+        description?: string | null;
+        isActive?: boolean | null;
+        order?: number | null;
+        id?: string | null;
+      }[]
+    | null;
+  minOrderAmount?: number | null;
+  stockReservationMinutes?: number | null;
+  b2b?: {
+    autoApprove?: boolean | null;
+    minOrderAmount?: number | null;
+    requireDocuments?: boolean | null;
+  };
+  notifications?: {
+    orderPaidTemplate?: string | null;
+    orderShippedTemplate?: string | null;
+  };
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings_select".
  */
@@ -1442,6 +2545,64 @@ export interface SiteSettingsSelect<T extends boolean = true> {
         title?: T;
         description?: T;
         ogImage?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "shop-settings_select".
+ */
+export interface ShopSettingsSelect<T extends boolean = true> {
+  company?:
+    | T
+    | {
+        legalName?: T;
+        brandName?: T;
+        nationalId?: T;
+        economicCode?: T;
+        registrationNumber?: T;
+        address?: T;
+        postalCode?: T;
+        phone?: T;
+        email?: T;
+        logo?: T;
+        signature?: T;
+      };
+  currency?: T;
+  displayUnit?: T;
+  taxRate?: T;
+  taxIncluded?: T;
+  orderNumberPrefix?: T;
+  orderNumberCounter?: T;
+  orderNumberYear?: T;
+  invoiceNumberPrefix?: T;
+  invoiceNumberCounter?: T;
+  paymentGateways?:
+    | T
+    | {
+        gateway?: T;
+        title?: T;
+        description?: T;
+        isActive?: T;
+        order?: T;
+        id?: T;
+      };
+  minOrderAmount?: T;
+  stockReservationMinutes?: T;
+  b2b?:
+    | T
+    | {
+        autoApprove?: T;
+        minOrderAmount?: T;
+        requireDocuments?: T;
+      };
+  notifications?:
+    | T
+    | {
+        orderPaidTemplate?: T;
+        orderShippedTemplate?: T;
       };
   updatedAt?: T;
   createdAt?: T;

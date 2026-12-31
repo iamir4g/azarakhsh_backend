@@ -1,6 +1,7 @@
 import 'dotenv/config'
 
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { getPayload } from 'payload'
 
@@ -97,6 +98,54 @@ async function uploadMedia(
   } catch (error) {
     payload.logger.error({ err: error, filePath }, 'Media upload failed')
     return null
+  }
+}
+
+/** Upload a media file from an absolute path with the given basename. */
+async function uploadMediaFromFile(
+  absPath: string,
+  filename: string,
+  alt: Record<Locale, string>,
+): Promise<string | number | null> {
+  if (!fs.existsSync(absPath)) {
+    payload.logger.warn(`Media file not found: ${absPath}`)
+    return null
+  }
+  const existing = await payload.find({
+    collection: 'media',
+    where: { filename: { equals: filename } },
+    limit: 1,
+    overrideAccess: true,
+  })
+  if (existing.docs[0]) return existing.docs[0].id
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'seed-media-'))
+  const tmpPath = path.join(tmpDir, filename)
+  try {
+    fs.copyFileSync(absPath, tmpPath)
+    const created = await payload.create({
+      collection: 'media',
+      locale: 'fa',
+      data: { alt: alt.fa },
+      filePath: tmpPath,
+      overrideAccess: true,
+    })
+    for (const locale of LOCALES) {
+      if (locale === 'fa') continue
+      await payload.update({
+        collection: 'media',
+        id: created.id,
+        locale,
+        data: { alt: alt[locale] ?? alt.fa },
+        overrideAccess: true,
+      })
+    }
+    return created.id
+  } catch (error) {
+    payload.logger.error({ err: error, absPath }, 'Media upload failed')
+    return null
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true })
   }
 }
 
@@ -631,15 +680,18 @@ async function seedCatalog() {
     image: string
     brand?: string
     order: number
+    sku: string
+    price: number
+    stock: number
   }> = [
-    { slug: 'distribution-transformer-sample', category: 'oil-distribution-transformer', image: '/images/products/transformer.svg', brand: 'parto-electric', order: 1 },
-    { slug: 'power-cable-sample', category: 'lv-power-cable', image: '/images/products/cable.svg', brand: 'gahar-alborz', order: 2 },
-    { slug: 'mcb-sample', category: 'mcb', image: '/images/products/mcb.svg', brand: 'dena-electric', order: 3 },
-    { slug: 'wall-socket-sample', category: 'electrical-fittings', image: '/images/products/socket.svg', brand: 'negin-pasargad', order: 4 },
-    { slug: 'led-lamp-sample', category: 'industrial-lighting', image: '/images/products/led.svg', order: 5 },
-    { slug: 'electrical-panel-sample', category: 'lv-panel', image: '/images/products/panel.svg', order: 6 },
-    { slug: 'contactor-sample', category: 'contactor-bimetal', image: '/images/products/contactor.svg', brand: 'dena-electric', order: 7 },
-    { slug: 'surge-protector-sample', category: 'earthing-lightning', image: '/images/products/surge.svg', brand: 'dena-electric', order: 8 },
+    { slug: 'distribution-transformer-sample', category: 'oil-distribution-transformer', image: '/images/products/transformer.svg', brand: 'parto-electric', order: 1, sku: 'TR-DIST-001', price: 1500000000, stock: 10 },
+    { slug: 'power-cable-sample', category: 'lv-power-cable', image: '/images/products/cable.svg', brand: 'gahar-alborz', order: 2, sku: 'CBL-LV-001', price: 8500000, stock: 500 },
+    { slug: 'mcb-sample', category: 'mcb', image: '/images/products/mcb.svg', brand: 'dena-electric', order: 3, sku: 'MCB-001', price: 1200000, stock: 200 },
+    { slug: 'wall-socket-sample', category: 'electrical-fittings', image: '/images/products/socket.svg', brand: 'negin-pasargad', order: 4, sku: 'FIT-SOCKET-001', price: 450000, stock: 300 },
+    { slug: 'led-lamp-sample', category: 'industrial-lighting', image: '/images/products/led.svg', order: 5, sku: 'LED-IND-001', price: 3800000, stock: 150 },
+    { slug: 'electrical-panel-sample', category: 'lv-panel', image: '/images/products/panel.svg', order: 6, sku: 'PNL-LV-001', price: 250000000, stock: 5 },
+    { slug: 'contactor-sample', category: 'contactor-bimetal', image: '/images/products/contactor.svg', brand: 'dena-electric', order: 7, sku: 'CTR-001', price: 2600000, stock: 120 },
+    { slug: 'surge-protector-sample', category: 'earthing-lightning', image: '/images/products/surge.svg', brand: 'dena-electric', order: 8, sku: 'SPD-001', price: 5400000, stock: 80 },
   ]
 
   const productIds: Record<string, string | number> = {}
@@ -669,69 +721,26 @@ async function seedCatalog() {
           specs,
           features: [],
           channels: ['site'],
+          // ---- فیلدهای فروشگاهی (طبق docs/azarakhsh-shop-spec.md) ----
+          sku: def.sku,
+          productType: 'simple',
+          unit: 'عدد',
+          hasVariants: false,
+          variants: [
+            {
+              sku: def.sku,
+              price: def.price,
+              stock: def.stock,
+              reserved: 0,
+              lowStockThreshold: 5,
+              isActive: true,
+            },
+          ],
         }
         return base
       }),
     )
     productIds[def.slug] = id
-  }
-
-  // ---- Variant / price / inventory sample (shop-ready) ----
-  const variantProductId = productIds['distribution-transformer-sample']
-  const variantSlug = 'TR-DIST-001'
-  const existingVariant = await payload.find({
-    collection: 'product-variants',
-    where: { sku: { equals: variantSlug } },
-    limit: 1,
-    overrideAccess: true,
-  })
-  if (existingVariant.docs.length === 0 && variantProductId) {
-    const variant = await payload.create({
-      collection: 'product-variants',
-      locale: 'fa',
-      data: {
-        product: variantProductId as never,
-        sku: variantSlug,
-        title: 'ترانسفورماتور توزیع ۱۰۰۰ کیلوولت‌آمپر',
-        options: [
-          { name: 'توان', value: '1000 kVA' },
-          { name: 'ولتاژ', value: '20/0.4 kV' },
-        ],
-        status: 'active',
-      },
-      overrideAccess: true,
-    })
-    for (const locale of LOCALES) {
-      if (locale === 'fa') continue
-      const title =
-        locale === 'en'
-          ? 'Distribution transformer 1000 kVA'
-          : locale === 'ar'
-            ? 'محول توزيع 1000 كيلوفولت أمبير'
-            : 'د ۱۰۰۰ کیلوولټ امپیر توزیع ټرانسفارمر'
-      await payload.update({
-        collection: 'product-variants',
-        id: variant.id,
-        locale,
-        data: { title },
-        overrideAccess: true,
-      })
-    }
-    await payload.create({
-      collection: 'prices',
-      data: { variant: variant.id, currency: 'IRR', channel: 'shop', amount: 1500000000, taxIncluded: false, active: true },
-      overrideAccess: true,
-    })
-    await payload.create({
-      collection: 'prices',
-      data: { variant: variant.id, currency: 'AFN', channel: 'shop', amount: 2200000, taxIncluded: false, active: true },
-      overrideAccess: true,
-    })
-    await payload.create({
-      collection: 'inventory-items',
-      data: { variant: variant.id, location: 'main', quantity: 10, reserved: 0, trackStock: true, allowBackorder: false },
-      overrideAccess: true,
-    })
   }
 
   payload.logger.info('Catalog seeded')
@@ -808,10 +817,293 @@ async function seedArticles() {
   payload.logger.info('Articles seeded')
 }
 
+const SEED_ASSETS_DIR = path.resolve(process.cwd(), 'seed-assets')
+
+type DigitransfoProduct = {
+  id: string
+  sku: string
+  title: string
+  brand: string
+  category: string
+  price_rial: number
+  inventory_count: number
+  description: string
+  specs: Record<string, string>
+  images: string[]
+}
+
+const PERSIAN_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹']
+function toPersianDigits(value: string | number): string {
+  return String(value).replace(/[0-9]/g, (digit) => PERSIAN_DIGITS[Number(digit)])
+}
+
+const ARABIC_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩']
+function toArabicDigits(value: string | number): string {
+  return String(value).replace(/[0-9]/g, (digit) => ARABIC_DIGITS[Number(digit)])
+}
+
+/** ارقام هر زبان: لاتین برای en، عربی برای ar، و ارقام فارسی/دری برای fa و af. */
+function digitsFor(locale: Locale, value: string | number): string {
+  if (locale === 'en') return String(value)
+  if (locale === 'ar') return toArabicDigits(value)
+  return toPersianDigits(value)
+}
+
+/** ترجمه عنوان مشخصات فنی — کلیدها همان عنوان‌های فارسی منبع digitransfo هستند. */
+const SPEC_LABELS: Record<string, Record<Locale, string>> = {
+  'رنگ (RAL)': { fa: 'رنگ (RAL)', en: 'Color (RAL)', ar: 'اللون (RAL)', af: 'رنگ (RAL)' },
+  سازنده: { fa: 'سازنده', en: 'Manufacturer', ar: 'الشركة المصنعة', af: 'جوړونکی' },
+  گارانتی: { fa: 'گارانتی', en: 'Warranty', ar: 'الضمان', af: 'تضمین' },
+  'فرکانس (HZ)': { fa: 'فرکانس (هرتز)', en: 'Frequency (Hz)', ar: 'التردد (هرتز)', af: 'فریکونسي (هرتز)' },
+  'توان و رده': { fa: 'توان و رده', en: 'Power & Class', ar: 'القدرة والرتبة', af: 'توان او کټګوري' },
+  'گروه اتصال': { fa: 'گروه اتصال', en: 'Vector Group', ar: 'مجموعة التوصيل', af: 'د اتصال ګروپ' },
+  'توان نامی (KVA)': {
+    fa: 'توان نامی (کیلوولت‌آمپر)',
+    en: 'Rated Power (kVA)',
+    ar: 'القدرة المقدرة (كيلوفولت أمبير)',
+    af: 'نامی توان (کیلوولت آمپر)',
+  },
+  'امپدانس (درصد)': { fa: 'امپدانس (درصد)', en: 'Impedance (%)', ar: 'المعاوقة (%)', af: 'امپیدانس (سلنه)' },
+  'تلفات بار (وات)': { fa: 'تلفات بار (وات)', en: 'Load Loss (W)', ar: 'فقد الحمل (واط)', af: 'د بار ضایعات (واټ)' },
+  'نوع خنک کنندگی': { fa: 'نوع خنک‌کنندگی', en: 'Cooling Type', ar: 'نوع التبريد', af: 'د سړولو ډول' },
+  'تنظیم ولتاژ (درصد)': {
+    fa: 'تنظیم ولتاژ (درصد)',
+    en: 'Voltage Regulation (%)',
+    ar: 'تنظيم الجهد (%)',
+    af: 'د ولتاژ تنظیم (سلنه)',
+  },
+  'تلفات بی باری (وات)': {
+    fa: 'تلفات بی‌باری (وات)',
+    en: 'No-load Loss (W)',
+    ar: 'فقد اللاحمل (واط)',
+    af: 'د بې باري ضایعات (واټ)',
+  },
+  'دمای محیط (سانتیگراد)': {
+    fa: 'دمای محیط (سانتیگراد)',
+    en: 'Ambient Temperature (°C)',
+    ar: 'درجة حرارة المحيط (°م)',
+    af: 'د چاپیریال تودوخه (سانتيګراد)',
+  },
+  'جریان اسمی اولیه (آمپر)': {
+    fa: 'جریان اسمی اولیه (آمپر)',
+    en: 'Rated Primary Current (A)',
+    ar: 'التيار الاسمي الأولي (أمبير)',
+    af: 'نامی لومړني جریان (آمپیر)',
+  },
+  'ارتفاع از سطح دریا (متر)': {
+    fa: 'ارتفاع از سطح دریا (متر)',
+    en: 'Altitude (m)',
+    ar: 'الارتفاع عن سطح البحر (م)',
+    af: 'د بحر له سطحې لوړوالی (متر)',
+  },
+  'جریان اسمی ثانویه (آمپر)': {
+    fa: 'جریان اسمی ثانویه (آمپر)',
+    en: 'Rated Secondary Current (A)',
+    ar: 'التيار الاسمي الثانوي (أمبير)',
+    af: 'نامی دوهم جریان (آمپیر)',
+  },
+  'ولتاژ اولیه / ولتاژ ثانویه (کیلو ولت)': {
+    fa: 'ولتاژ اولیه / ثانویه (کیلوولت)',
+    en: 'Primary / Secondary Voltage (kV)',
+    ar: 'الجهد الأولي / الثانوي (كيلوفولت)',
+    af: 'لومړنی / دوهم ولتاژ (کیلوولت)',
+  },
+  'ولتاژ تست عایق بندی (کیلوولت) ثانویه/اولیه': {
+    fa: 'ولتاژ تست عایق‌بندی (کیلوولت) ثانویه/اولیه',
+    en: 'Insulation Test Voltage (kV) Sec./Pri.',
+    ar: 'جهد اختبار العزل (كيلوفولت) الثانوي/الأولي',
+    af: 'د عایق ازموینې ولتاژ (کیلوولت) دوهم/لومړنی',
+  },
+}
+
+function translateSpecLabel(label: string, locale: Locale): string {
+  return SPEC_LABELS[label]?.[locale] ?? label
+}
+
+/** مقادیر مشخصاتی که متن فارسی‌اند (بقیه کد/عدد و مشترک‌اند). */
+const SPEC_VALUES: Record<string, Record<Locale, string>> = {
+  نیروترانسفو: { fa: 'نیروترانسفو', en: 'Niro Transfo', ar: 'نيرو ترانسفو', af: 'نیرو ترانسفو' },
+  '2ساله تعویض': {
+    fa: '۲ساله تعویض',
+    en: '2-year replacement',
+    ar: 'استبدال لمدة سنتين',
+    af: 'دوه کلن بدلون',
+  },
+  تعمیر: { fa: 'تعمیر', en: 'Repair', ar: 'إصلاح', af: 'ترمیم' },
+}
+
+function translateSpecValue(value: string, locale: Locale): string {
+  return SPEC_VALUES[value]?.[locale] ?? value
+}
+
+/** نام ترجمه‌شده محصول واقعی — فارسی همان عنوان اصلی منبع می‌ماند. */
+function realProductName(locale: Locale, kva: string, faTitle: string): string {
+  const k = digitsFor(locale, kva)
+  switch (locale) {
+    case 'en':
+      return `Low-loss Distribution Transformer ${k} kVA — Niro Transfo`
+    case 'ar':
+      return `محول توزيع منخفض الفقد ${k} كيلوفولت أمبير — نيرو ترانسفو`
+    case 'af':
+      return `کم‌تلفات توزیع ټرانسفارمر ${k} کیلوولت آمپر — نیرو ترانسفو`
+    default:
+      return faTitle
+  }
+}
+
+/** خلاصه ترجمه‌شده محصول واقعی. */
+function realProductSummary(locale: Locale, kva: string): string {
+  const k = digitsFor(locale, kva)
+  switch (locale) {
+    case 'en':
+      return `Low-loss oil-immersed distribution transformer, ${k} kVA, manufactured by Niro Transfo, suitable for medium-voltage distribution networks.`
+    case 'ar':
+      return `محول توزيع زيتي منخفض الفقد بقدرة ${k} كيلوفولت أمبير، من إنتاج نيرو ترانسفو، مناسب لشبكات التوزيع ذات الجهد المتوسط.`
+    case 'af':
+      return `کم‌تلفات د تېل ډوب توزیع ټرانسفارمر، ${k} کیلوولت آمپر، د نيرو ترانسفو جوړ شوی، د منځني ولتاژ د توزیع شبکو لپاره مناسب.`
+    default:
+      return `ترانسفورماتور توزیع کم‌تلفات ${k} کیلوولت‌آمپر، ساخت نیروترانسفو، مناسب شبکه‌های توزیع فشار متوسط.`
+  }
+}
+
+async function seedShopSettings() {
+  await payload.updateGlobal({
+    slug: 'shop-settings',
+    data: {
+      company: {
+        legalName: 'آذرخش نیروی بنیان صنعت',
+        brandName: 'آذرخش',
+        address: 'تهران، خیابان حسن‌آباد، پاساژ فجر، پلاک ۹۵',
+        phone: '02133904008',
+        email: 'info@anbsgroup.com',
+      },
+      currency: 'IRR',
+      displayUnit: 'toman',
+      taxRate: 10,
+      taxIncluded: false,
+      orderNumberPrefix: 'AZ',
+      orderNumberCounter: 0,
+      orderNumberYear: 1405,
+      invoiceNumberPrefix: 'AZ-INV',
+      invoiceNumberCounter: 0,
+      paymentGateways: [
+        { gateway: 'saman', title: 'سامان (SEP)', description: 'درگاه بانک سامان', isActive: false, order: 1 },
+        { gateway: 'pasargad', title: 'پاسارگاد (PEP)', description: 'درگاه بانک پاسارگاد', isActive: false, order: 2 },
+        { gateway: 'manual', title: 'کارت به کارت / پرداخت در محل', isActive: true, order: 3 },
+      ],
+      minOrderAmount: 0,
+      stockReservationMinutes: 30,
+      b2b: { autoApprove: false, requireDocuments: true },
+    } as never,
+    overrideAccess: true,
+  })
+  payload.logger.info('Shop settings seeded')
+}
+
+/**
+ * ۱۶ محصول واقعی ترانسفورماتور (نیرو ترانسفو) — منبع: seed-assets/digitransfo_products.json
+ * تصاویر در seed-assets/digitransfo با نام‌های یکتا ذخیره شده‌اند.
+ */
+async function seedRealProducts() {
+  const jsonPath = path.join(SEED_ASSETS_DIR, 'digitransfo_products.json')
+  if (!fs.existsSync(jsonPath)) {
+    payload.logger.warn(`Real products file not found: ${jsonPath}`)
+    return
+  }
+  const products = JSON.parse(fs.readFileSync(jsonPath, 'utf8')) as DigitransfoProduct[]
+  const imagesDir = path.join(SEED_ASSETS_DIR, 'digitransfo')
+  const imageFiles = fs.existsSync(imagesDir) ? fs.readdirSync(imagesDir) : []
+
+  const brandId = await createLocalizedDraft(
+    'brands',
+    perLocale((locale) => ({
+      name:
+        locale === 'en'
+          ? 'Niro Transfo'
+          : locale === 'ar'
+            ? 'نيرو ترانسفو'
+            : 'نیروترانسفو',
+      slug: 'niro-transfo',
+      description: richText(
+        locale === 'en'
+          ? 'Niro Transfo — manufacturer of low-loss oil distribution transformers.'
+          : 'نیروترانسفو — تولیدکننده ترانسفورماتورهای توزیع روغنی کم‌تلفات.',
+        locale,
+      ),
+      order: 10,
+      channels: ['site'],
+    })),
+  )
+
+  const categoryId = await findExisting('categories', 'oil-distribution-transformer')
+
+  for (const product of products) {
+    const kva = product.specs?.powerKVA || ''
+    if (!kva) continue
+    const slug = `low-loss-transformer-${kva}kva`
+    const filename = imageFiles.find((file) => file === `transformer-${kva}KVA.jpg` || file === `transformer-${kva}KVA.png`)
+    const mediaId = filename
+      ? await uploadMediaFromFile(
+          path.join(imagesDir, filename),
+          filename,
+          perLocale((locale) => realProductName(locale, kva, product.title)),
+        )
+      : null
+
+    await createLocalizedDraft(
+      'products',
+      perLocale((locale) => {
+        const specs = Object.entries(product.specs ?? {})
+          .filter(([key]) => key !== 'powerKVA' && key !== 'primaryVoltageKV')
+          .map(([label, value]) => ({
+            label: translateSpecLabel(label, locale),
+            value: translateSpecValue(value, locale),
+          }))
+
+        const summary = realProductSummary(locale, kva)
+        const descriptionText = [summary, ...specs.map((spec) => `${spec.label}: ${spec.value}`)].join('\n')
+
+        return {
+          name: realProductName(locale, kva, product.title),
+          slug,
+          shortDescription: summary,
+          description: richText(descriptionText, locale),
+          category: categoryId ?? undefined,
+          brand: brandId,
+          gallery: mediaId ? [mediaId] : [],
+          specs,
+          features: [],
+          channels: ['site'],
+          sku: product.sku,
+          productType: 'simple',
+          voltageLevel: 'MV',
+          unit: 'دستگاه',
+          warrantyMonths: 24,
+          countryOfOrigin: 'ایران',
+          hasVariants: false,
+          variants: [
+            {
+              sku: product.sku,
+              price: product.price_rial || 0,
+              stock: product.inventory_count || 0,
+              reserved: 0,
+              lowStockThreshold: 5,
+              isActive: true,
+            },
+          ],
+        }
+      }),
+    )
+  }
+  payload.logger.info(`Real products seeded: ${products.length}`)
+}
+
 await seedAdmin()
 await seedSettings()
+await seedShopSettings()
 await seedCatalog()
 await seedArticles()
+await seedRealProducts()
 
 payload.logger.info('Seed completed')
 process.exit(0)

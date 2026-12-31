@@ -77,21 +77,21 @@ Content-Type: application/json
 |---|---|---|
 | GET | `/shop/{locale}/products` | فهرست محصولات کانال `shop` (همان پارامترهای کاتالوگ) |
 | GET | `/shop/{locale}/products/{slug}` | جزئیات محصول کانال `shop` |
-| GET | `/shop/variants/{sku}` | واریانت با پیش‌فرض `fa` + قیمت‌ها + موجودی |
+| GET | `/shop/variants/{sku}` | واریانت (تعبیه‌شده در محصول) با پیش‌فرض `fa` + قیمت + موجودی |
 | GET | `/shop/{locale}/variants/{sku}` | همان، در زبان مشخص |
-| GET | `/shop/inventory?sku=...` | اقلام موجودی یک SKU |
-| POST | `/shop/inventory/adjust` | اصلاح موجودی + ثبت در دفتر `InventoryMovements` |
+| GET | `/shop/inventory?sku=...` | اسنپ‌شات موجودی یک SKU (stock/reserved/available) |
+| POST | `/shop/inventory/adjust` | اصلاح موجودی واریانت + ثبت ردیف در دفتر `StockMovements` |
 
 ```http
 POST /api/v1/shop/inventory/adjust
 Authorization: Bearer <SERVICE_TOKEN>
 Content-Type: application/json
 
-{ "sku": "TR-DIST-001", "location": "main", "delta": -1, "reason": "sale", "ref": "ORD-1001" }
+{ "sku": "TR-DIST-001", "delta": -1, "reason": "sale", "ref": "ORD-1001" }
 ```
 
-- `delta` عدد صحیح غیرصفر؛ `reason ∈ {sale, return, adjustment, import}`؛ موجودی منفی → `422`.
-- پاسخ: `{ "data": { "sku", "location", "quantity", "movementId" } }`
+- `delta` عدد صحیح غیرصفر؛ `reason ∈ {purchase, sale, return, adjustment, transfer_in, transfer_out, damage}`؛ موجودی منفی → `422`.
+- پاسخ: `{ "data": { "sku", "stock", "movementId" } }`
 
 ## Endpointهای داخلی
 
@@ -135,7 +135,7 @@ Content-Type: application/json
     "features": [],
     "datasheet": null,
     "related": [],
-    "variants": [{ "id": 1, "sku": "TR-DIST-001", "title": "…", "options": [], "status": "active" }],
+    "variants": [{ "id": 1, "sku": "TR-DIST-001", "barcode": null, "options": [{ "name": "توان", "value": "1000 kVA" }], "price": 1250000000, "wholesalePrice": null, "compareAtPrice": null, "stock": 6, "reserved": 0, "available": 6, "inStock": true, "lowStockThreshold": 2, "weightGrams": null, "image": null, "isActive": true }],
     "channels": ["site"],
     "seo": { "title": null, "description": null, "ogImage": null, "noIndex": false },
     "alternates": {

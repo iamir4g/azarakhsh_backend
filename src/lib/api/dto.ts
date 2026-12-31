@@ -60,9 +60,19 @@ export type ProductCardDto = {
 export type ProductVariantDto = {
   id: string | number
   sku: string
-  title: string
+  barcode: string | null
   options: Array<{ name: string; value: string }>
-  status: string
+  price: number | null
+  wholesalePrice: number | null
+  compareAtPrice: number | null
+  stock: number
+  reserved: number
+  available: number
+  inStock: boolean
+  lowStockThreshold: number
+  weightGrams: number | null
+  image: MediaDto | null
+  isActive: boolean
 }
 
 export type ProductDetailDto = ProductCardDto & {
@@ -267,19 +277,46 @@ export function featuresToDto(input: unknown): string[] {
 export function variantToDto(input: unknown): ProductVariantDto | null {
   const doc = rec(input)
   if (!doc || typeof doc.sku !== 'string') return null
-  const options = Array.isArray(doc.options)
-    ? doc.options
-        .map((option) => rec(option))
-        .filter((option): option is Doc => option !== null)
-        .map((option) => ({ name: str(option.name) ?? '', value: str(option.value) ?? '' }))
-    : []
+  const rawOptions = Array.isArray(doc.optionValues)
+    ? doc.optionValues
+    : Array.isArray(doc.options)
+      ? doc.options
+      : []
+  const options = rawOptions
+    .map((option) => rec(option))
+    .filter((option): option is Doc => option !== null)
+    .map((option) => ({
+      name: str(option.option) ?? str(option.name) ?? '',
+      value: str(option.value) ?? '',
+    }))
+    .filter((option) => option.name.length > 0 || option.value.length > 0)
+  const stock = num(doc.stock) ?? 0
+  const reserved = num(doc.reserved) ?? 0
+  const available = Math.max(0, stock - reserved)
   return {
     id: (doc.id as string | number) ?? '',
     sku: doc.sku,
-    title: str(doc.title) ?? doc.sku,
+    barcode: str(doc.barcode),
     options,
-    status: str(doc.status) ?? 'active',
+    price: num(doc.price),
+    wholesalePrice: num(doc.wholesalePrice),
+    compareAtPrice: num(doc.compareAtPrice),
+    stock,
+    reserved,
+    available,
+    inStock: available > 0,
+    lowStockThreshold: num(doc.lowStockThreshold) ?? 0,
+    weightGrams: num(doc.weightGrams),
+    image: mediaToDto(doc.image),
+    isActive: doc.isActive === undefined ? true : Boolean(doc.isActive),
   }
+}
+
+export function variantListToDto(input: unknown): ProductVariantDto[] {
+  if (!Array.isArray(input)) return []
+  return input
+    .map((item) => variantToDto(item))
+    .filter((item): item is ProductVariantDto => item !== null)
 }
 
 export function productDetailToDto(
@@ -317,7 +354,7 @@ export function productDetailToDto(
     features: featuresToDto(doc.features),
     datasheet,
     related: extra.related ?? [],
-    variants: extra.variants ?? [],
+    variants: extra.variants ?? variantListToDto(doc.variants),
     channels: Array.isArray(doc.channels) ? doc.channels.filter((c): c is string => typeof c === 'string') : [],
     seo: seoToDto(doc.seo),
     alternates: extra.alternates ?? {},

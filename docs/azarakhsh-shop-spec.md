@@ -162,7 +162,6 @@ fields: [
 - `address` (textarea), `postalCode`
 - `receiverName`, `receiverPhone`
 - `isDefault`, `isBilling`, `isShipping`
-- `geo` (point — اختیاری)
 
 ---
 

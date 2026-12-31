@@ -5,12 +5,8 @@ import { Articles } from '@/collections/Articles'
 import { Brands } from '@/collections/Brands'
 import { Categories } from '@/collections/Categories'
 import { ContactSubmissions } from '@/collections/ContactSubmissions'
-import { InventoryItems } from '@/collections/InventoryItems'
-import { InventoryMovements } from '@/collections/InventoryMovements'
 import { Media } from '@/collections/Media'
 import { NotificationOutbox } from '@/collections/NotificationOutbox'
-import { Prices } from '@/collections/Prices'
-import { ProductVariants } from '@/collections/ProductVariants'
 import { Products } from '@/collections/Products'
 import { Redirects } from '@/collections/Redirects'
 import { Tags } from '@/collections/Tags'
@@ -125,39 +121,6 @@ const cases: CollectionCase[] = [
     create: { roles: [SA, AD, ED, CM] },
     update: { roles: [SA, AD, ED, CM, SEO] },
     delete: { roles: [SA, AD] },
-  },
-  {
-    name: 'product-variants',
-    config: ProductVariants,
-    read: staffRead,
-    create: { roles: [SA, AD, ED, CM, CO] },
-    update: { roles: [SA, AD, ED, CM, CO] },
-    delete: { roles: [SA, AD] },
-  },
-  {
-    name: 'prices',
-    config: Prices,
-    read: staffRead,
-    create: { roles: [SA, AD, CO] },
-    update: { roles: [SA, AD, CO] },
-    delete: { roles: [SA, AD, CO] },
-  },
-  {
-    name: 'inventory-items',
-    config: InventoryItems,
-    read: staffRead,
-    create: { roles: [SA, AD, CO] },
-    update: { roles: [SA, AD, CO] },
-    delete: { roles: [SA, AD] },
-  },
-  {
-    name: 'inventory-movements',
-    config: InventoryMovements,
-    read: staffRead,
-    create: { roles: [SA, AD, CO] },
-    // Append-only ledger: no one can update or delete movements.
-    update: { roles: [] },
-    delete: { roles: [] },
   },
   {
     name: 'articles',

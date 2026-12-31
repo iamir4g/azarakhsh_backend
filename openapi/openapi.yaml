@@ -422,7 +422,7 @@ paths:
       - { $ref: '#/components/parameters/Sku' }
     get:
       tags: [Shop]
-      summary: Variant with prices and inventory (service token, default locale fa)
+      summary: Variant (embedded in product) with price and stock (service token, default locale fa)
       security: [{ ServiceBearer: [] }]
       responses:
         '200':
@@ -441,7 +441,7 @@ paths:
       - { $ref: '#/components/parameters/Sku' }
     get:
       tags: [Shop]
-      summary: Variant with prices and inventory in a locale (service token)
+      summary: Variant (embedded in product) with price and stock in a locale (service token)
       security: [{ ServiceBearer: [] }]
       responses:
         '200':
@@ -457,7 +457,7 @@ paths:
   /shop/inventory:
     get:
       tags: [Shop]
-      summary: Inventory for a SKU (service token)
+      summary: Stock snapshot for a SKU (service token)
       security: [{ ServiceBearer: [] }]
       parameters:
         - { $ref: '#/components/parameters/SkuQuery' }
@@ -491,9 +491,11 @@ paths:
               required: [sku, delta]
               properties:
                 sku: { type: string }
-                location: { type: string, default: main }
-                delta: { type: integer }
-                reason: { type: string, enum: [sale, return, adjustment, import], default: adjustment }
+                delta: { type: integer, description: Signed change; must not be zero }
+                reason:
+                  type: string
+                  enum: [purchase, sale, return, adjustment, transfer_in, transfer_out, damage]
+                  default: adjustment
                 ref: { type: string }
                 note: { type: string }
       responses:
@@ -508,8 +510,7 @@ paths:
                     type: object
                     properties:
                       sku: { type: string }
-                      location: { type: string }
-                      quantity: { type: number }
+                      stock: { type: number }
                       movementId: { oneOf: [{ type: string }, { type: number }] }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -701,14 +702,26 @@ components:
         value: { type: string }
     ProductVariant:
       type: object
+      required: [sku, stock]
       properties:
         id: { oneOf: [{ type: string }, { type: number }] }
         sku: { type: string }
-        title: { type: string }
+        barcode: { type: ['string', 'null'] }
         options:
           type: array
           items: { $ref: '#/components/schemas/ProductVariantOption' }
-        status: { type: string }
+        price: { type: ['number', 'null'] }
+        wholesalePrice: { type: ['number', 'null'] }
+        compareAtPrice: { type: ['number', 'null'] }
+        stock: { type: number }
+        reserved: { type: number }
+        available: { type: number }
+        inStock: { type: boolean }
+        lowStockThreshold: { type: number }
+        weightGrams: { type: ['number', 'null'] }
+        image:
+          oneOf: [{ $ref: '#/components/schemas/Media' }, { type: 'null' }]
+        isActive: { type: boolean }
     Alternate:
       type: object
       properties:
@@ -886,23 +899,6 @@ components:
         utm:
           type: object
           additionalProperties: { type: string }
-    ShopPrice:
-      type: object
-      properties:
-        currency: { type: string, enum: [IRR, AFN, USD, EUR, AED] }
-        channel: { type: string, enum: [site, shop] }
-        amount: { type: number }
-        compareAtAmount: { type: ['number', 'null'] }
-        taxIncluded: { type: boolean }
-    ShopInventoryItem:
-      type: object
-      properties:
-        location: { type: string }
-        quantity: { type: number }
-        reserved: { type: number }
-        available: { type: number }
-        trackStock: { type: boolean }
-        allowBackorder: { type: boolean }
     ShopVariant:
       type: object
       properties:
@@ -914,26 +910,18 @@ components:
             id: { oneOf: [{ type: string }, { type: number }] }
             slug: { type: string }
             name: { type: string }
-            status: { type: string }
+            status: { type: ['string', 'null'] }
             channels:
               type: array
               items: { type: string }
-        prices:
-          type: array
-          items: { $ref: '#/components/schemas/ShopPrice' }
-        inventory:
-          type: array
-          items: { $ref: '#/components/schemas/ShopInventoryItem' }
     ShopInventory:
       type: object
       properties:
         sku: { type: string }
         variantId: { oneOf: [{ type: string }, { type: number }] }
-        items:
-          type: array
-          items:
-            allOf:
-              - $ref: '#/components/schemas/ShopInventoryItem'
-              - type: object
-                properties:
-                  id: { oneOf: [{ type: string }, { type: number }] }
+        productId: { oneOf: [{ type: string }, { type: number }] }
+        stock: { type: number }
+        reserved: { type: number }
+        available: { type: number }
+        inStock: { type: boolean }
+        lowStockThreshold: { type: number }

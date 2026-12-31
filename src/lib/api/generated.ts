@@ -820,7 +820,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Variant with prices and inventory (service token, default locale fa) */
+        /** Variant (embedded in product) with price and stock (service token, default locale fa) */
         get: {
             parameters: {
                 query?: never;
@@ -865,7 +865,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Variant with prices and inventory in a locale (service token) */
+        /** Variant (embedded in product) with price and stock in a locale (service token) */
         get: {
             parameters: {
                 query?: never;
@@ -908,7 +908,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Inventory for a SKU (service token) */
+        /** Stock snapshot for a SKU (service token) */
         get: {
             parameters: {
                 query: {
@@ -973,14 +973,13 @@ export interface paths {
                 content: {
                     "application/json": {
                         sku: string;
-                        /** @default main */
-                        location?: string;
+                        /** @description Signed change; must not be zero */
                         delta: number;
                         /**
                          * @default adjustment
                          * @enum {string}
                          */
-                        reason?: "sale" | "return" | "adjustment" | "import";
+                        reason?: "purchase" | "sale" | "return" | "adjustment" | "transfer_in" | "transfer_out" | "damage";
                         ref?: string;
                         note?: string;
                     };
@@ -996,8 +995,7 @@ export interface paths {
                         "application/json": {
                             data?: {
                                 sku?: string;
-                                location?: string;
-                                quantity?: number;
+                                stock?: number;
                                 movementId?: string | number;
                             };
                         };
@@ -1116,10 +1114,20 @@ export interface components {
         };
         ProductVariant: {
             id?: string | number;
-            sku?: string;
-            title?: string;
+            sku: string;
+            barcode?: string | null;
             options?: components["schemas"]["ProductVariantOption"][];
-            status?: string;
+            price?: number | null;
+            wholesalePrice?: number | null;
+            compareAtPrice?: number | null;
+            stock: number;
+            reserved?: number;
+            available?: number;
+            inStock?: boolean;
+            lowStockThreshold?: number;
+            weightGrams?: number | null;
+            image?: components["schemas"]["Media"] | null;
+            isActive?: boolean;
         };
         Alternate: {
             slug?: string;
@@ -1240,41 +1248,25 @@ export interface components {
                 [key: string]: string;
             };
         };
-        ShopPrice: {
-            /** @enum {string} */
-            currency?: "IRR" | "AFN" | "USD" | "EUR" | "AED";
-            /** @enum {string} */
-            channel?: "site" | "shop";
-            amount?: number;
-            compareAtAmount?: number | null;
-            taxIncluded?: boolean;
-        };
-        ShopInventoryItem: {
-            location?: string;
-            quantity?: number;
-            reserved?: number;
-            available?: number;
-            trackStock?: boolean;
-            allowBackorder?: boolean;
-        };
         ShopVariant: {
             variant?: components["schemas"]["ProductVariant"];
             product?: {
                 id?: string | number;
                 slug?: string;
                 name?: string;
-                status?: string;
+                status?: string | null;
                 channels?: string[];
             } | null;
-            prices?: components["schemas"]["ShopPrice"][];
-            inventory?: components["schemas"]["ShopInventoryItem"][];
         };
         ShopInventory: {
             sku?: string;
             variantId?: string | number;
-            items?: (components["schemas"]["ShopInventoryItem"] & {
-                id?: string | number;
-            })[];
+            productId?: string | number;
+            stock?: number;
+            reserved?: number;
+            available?: number;
+            inStock?: boolean;
+            lowStockThreshold?: number;
         };
     };
     responses: {

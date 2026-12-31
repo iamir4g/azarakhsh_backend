@@ -7,6 +7,8 @@ export const ROLES = [
   'catalog-manager',
   'seo-manager',
   'commerce-manager',
+  'warehouse',
+  'accountant',
   'support',
   'viewer',
 ] as const
@@ -22,6 +24,8 @@ export const roleLabels: Record<Role, string> = {
   'catalog-manager': 'مدیر کاتالوگ',
   'seo-manager': 'مدیر سئو',
   'commerce-manager': 'مدیر فروشگاه/بازرگانی',
+  warehouse: 'انباردار',
+  accountant: 'حسابدار',
   support: 'پشتیبانی و پیام‌ها',
   viewer: 'فقط مشاهده',
 }
@@ -61,6 +65,21 @@ export const COMMERCE_READ_ROLES: Role[] = [...COMMERCE_ROLES, 'catalog-manager'
 
 /** Contact inbox and notification operations. */
 export const SUPPORT_ROLES: Role[] = ['super-admin', 'admin', 'support']
+
+/** Shop management (orders, coupons, shipping, catalog pricing). */
+export const SHOP_MANAGER_ROLES: Role[] = [...COMMERCE_ROLES]
+
+/** Warehouse: inventory and shipment handling. */
+export const WAREHOUSE_ROLES: Role[] = ['super-admin', 'admin', 'warehouse']
+
+/** Accounting: invoices, payments, financial reports, cost price. */
+export const ACCOUNTANT_ROLES: Role[] = ['super-admin', 'admin', 'accountant']
+
+/** Finance read access (admin + accountant). */
+export const FINANCE_ROLES: Role[] = ['super-admin', 'admin', 'accountant']
+
+/** Read-only access to customer/order data for support and staff. */
+export const SHOP_SUPPORT_READ_ROLES: Role[] = ['super-admin', 'admin', 'support']
 
 /** Any signed-in staff can read all admin data unless noted otherwise. */
 export const STAFF_READ_ROLES: Role[] = ALL_ROLES
