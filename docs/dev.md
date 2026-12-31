@@ -109,5 +109,6 @@ openapi/openapi.yaml       قرارداد REST v1
 ## نکات شناخته‌شده
 
 - در Payload 3.97 ترکیب «آرایهٔ localized» با drafts در Postgres هنگام انتشار خطای کلید تکراری می‌دهد؛ به همین دلیل `specs` و `features` محصولات آرایهٔ غیر-localized با زیرفیلدهای localized هستند و در seed شناسه ردیف‌ها بین زبان‌ها حفظ می‌شود.
+- در Payload 3.97 + Postgres، انتشار (`draft:false`) با هر لوکالی جز `af` دادهٔ همان لوکال را در ستون `af` می‌نویسد و ترجمهٔ دری را خراب می‌کند. به همین دلیل در `createLocalizedDraft` (فایل `scripts/seed.ts`) گام انتشار عمداً با `locale: 'af'` و فقط `_status` انجام می‌شود؛ این خط را به لوکال دیگری تغییر ندهید.
 - مدیاها فعلاً از مسیر Payload (`/api/media/file/...`) سرو می‌شوند و URLهای DTO مطلق (`SERVER_URL`) هستند.
 - endpoint وبهوک سایت (`POST {SITE_URL}/api/revalidate`) در ریپوی فرانت پیاده می‌شود.

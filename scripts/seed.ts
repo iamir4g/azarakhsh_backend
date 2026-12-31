@@ -179,10 +179,14 @@ async function createLocalizedDraft(
   }
 
   if (publish) {
+    // Payload 3.97 + Postgres bug: publishing (draft:false) with any locale
+    // other than 'af' writes the requested locale's data into the 'af' column,
+    // corrupting the Dari translations. Publishing with locale 'af' stores all
+    // locales correctly. Do not change this to another locale.
     await payload.update({
       collection: collection as never,
       id,
-      locale: 'fa',
+      locale: 'af',
       draft: false,
       data: { _status: 'published' } as never,
       overrideAccess: true,
@@ -220,6 +224,295 @@ async function createSimpleLocalized(
 
 function perLocale<T>(fn: (locale: Locale) => T): Record<Locale, T> {
   return Object.fromEntries(LOCALES.map((locale) => [locale, fn(locale)])) as Record<Locale, T>
+}
+
+type CategoryText = Partial<Record<Locale, string>>
+
+interface CategoryNodeSeed {
+  slug: string
+  name: CategoryText
+  seo?: CategoryText
+  children?: CategoryNodeSeed[]
+}
+
+// ساختار دسته‌بندی — مرجع: docs/azarakhsh-categories.md (۱۱ دسته اصلی)
+const CATEGORY_TREE: CategoryNodeSeed[] = [
+  {
+    slug: 'transformers',
+    name: {
+      fa: 'ترانسفورماتور و لوازم جانبی',
+      en: 'Transformers & Accessories',
+      ar: 'المحولات وملحقاتها',
+      af: 'ترانسفورمر و لوازم جانبی',
+    },
+    seo: {
+      fa: 'تأمین انواع ترانسفورماتور توزیع، قدرت، خشک و روغنی همراه با تپ‌چنجر، بوشینگ و لوازم جانبی اصل.',
+      en: 'Supply of distribution, power, dry and oil transformers with tap changers, bushings and genuine accessories.',
+      ar: 'توريد محولات التوزيع والقدرة والجافة والزيتية مع مفاتيح التغيير والعوازل والملحقات الأصلية.',
+      af: 'تأمین انواع ترانسفورمر توزیع، قدرت، خشک و روغنی همراه با تپ‌چنجر و بوشینگ.',
+    },
+    children: [
+      { slug: 'oil-distribution-transformer', name: { fa: 'ترانسفورماتور توزیع روغنی' } },
+      { slug: 'cast-resin-transformer', name: { fa: 'ترانسفورماتور خشک (کست‌رزین)' } },
+      { slug: 'power-transformer', name: { fa: 'ترانسفورماتور قدرت' } },
+      { slug: 'ct-pt-instrument-transformer', name: { fa: 'ترانس جریان و ولتاژ (CT/PT)' } },
+      { slug: 'tap-changer-accessories', name: { fa: 'تپ‌چنجر و لوازم جانبی' } },
+      { slug: 'transformer-oil-bushing', name: { fa: 'روغن ترانس و بوشینگ' } },
+    ],
+  },
+  {
+    slug: 'cables-wires',
+    name: { fa: 'کابل و سیم', en: 'Cables & Wires', ar: 'الكابلات والأسلاك', af: 'کابل و سیم' },
+    seo: {
+      fa: 'خرید کابل قدرت فشار ضعیف و متوسط XLPE، کابل کنترل، افشان، نسوز و متعلقات کابل با کیفیت استاندارد.',
+      en: 'LV and MV XLPE power cables, control cables, flexible and fire-resistant wires plus cable accessories.',
+      ar: 'كابلات القدرة للجهد المنخفض والمتوسط XLPE وكابلات التحكم والمرنة والمقاومة للحريق وملحقاتها.',
+      af: 'کابل قدرت فشار ضعیف و متوسط XLPE، کابل کنترل، افشان و نسوز با لوازم کابل.',
+    },
+    children: [
+      { slug: 'lv-power-cable', name: { fa: 'کابل قدرت فشار ضعیف' } },
+      { slug: 'mv-xlpe-cable', name: { fa: 'کابل قدرت فشار متوسط (XLPE)' } },
+      { slug: 'control-instrumentation-cable', name: { fa: 'کابل کنترل و ابزار دقیق' } },
+      { slug: 'flexible-building-wire', name: { fa: 'کابل افشان و ساختمانی' } },
+      { slug: 'fire-resistant-cable', name: { fa: 'کابل نسوز و مقاوم' } },
+      { slug: 'underground-marine-cable', name: { fa: 'کابل زیرزمینی و دریایی' } },
+      { slug: 'cable-accessories', name: { fa: 'متعلقات کابل (سرکابل، مفصل، گلند)' } },
+    ],
+  },
+  {
+    slug: 'switchgear-panels',
+    name: {
+      fa: 'تابلو برق و سوییچ‌گیر',
+      en: 'Switchgear & Panels',
+      ar: 'لوحات التوزيع ومفاتيح الجهد',
+      af: 'تابلو برق و سوییچ‌گیر',
+    },
+    seo: {
+      fa: 'طراحی و تأمین تابلو برق فشار ضعیف و متوسط، تابلو کنترل PLC، بانک خازنی و کلیدهای قدرت VCB/SF6.',
+      en: 'LV and MV panels, PLC control panels, capacitor banks and VCB/SF6 power circuit breakers.',
+      ar: 'لوحات الجهد المنخفض والمتوسط ولوحات التحكم PLC وبنوك المكثفات وقواطع القدرة VCB/SF6.',
+      af: 'تابلو برق فشار ضعیف و متوسط، تابلو کنترل PLC، بانک خازنی و کلید قدرت VCB/SF6.',
+    },
+    children: [
+      { slug: 'lv-panel', name: { fa: 'تابلو فشار ضعیف' } },
+      { slug: 'mv-switchgear', name: { fa: 'تابلو فشار متوسط (MV Switchgear)' } },
+      { slug: 'control-plc-panel', name: { fa: 'تابلو کنترل و PLC' } },
+      { slug: 'capacitor-bank-panel', name: { fa: 'تابلو بانک خازنی' } },
+      { slug: 'lighting-distribution-panel', name: { fa: 'تابلو روشنایی و توزیع' } },
+      { slug: 'power-circuit-breaker', name: { fa: 'کلیدهای قدرت (VCB/SF6)' } },
+      { slug: 'disconnector-switch', name: { fa: 'سکسیونر و دیژنکتور' } },
+    ],
+  },
+  {
+    slug: 'lv-protection',
+    name: {
+      fa: 'کلید و حفاظت فشار ضعیف',
+      en: 'LV Protection & Circuit Breakers',
+      ar: 'قواطع وحماية الجهد المنخفض',
+      af: 'کلید و حفاظت فشار ضعیف',
+    },
+    seo: {
+      fa: 'انواع کلید مینیاتوری MCB، محافظ جان RCCB/RCBO، کلید اتوماتیک MCCB/ACB، فیوز، رله حفاظتی و کنتاکتور.',
+      en: 'MCB, RCCB/RCBO, MCCB/ACB breakers, fuses, protection relays and contactors for LV protection.',
+      ar: 'قواطع MCB وRCCB/RCBO وMCCB/ACB والفواصم ومرحلات الحماية والكونتاكتورات لحماية الجهد المنخفض.',
+      af: 'انواع کلید مینیاتوری MCB، محافظ جان، کلید اتوماتیک، فیوز، رله حفاظتی و کنتاکتور.',
+    },
+    children: [
+      { slug: 'mcb', name: { fa: 'کلید مینیاتوری (MCB)' } },
+      { slug: 'rccb-rcbo', name: { fa: 'کلید محافظ جان (RCCB/RCBO)' } },
+      { slug: 'mccb-acb', name: { fa: 'کلید اتوماتیک (MCCB/ACB)' } },
+      { slug: 'fuse-fuse-holder', name: { fa: 'فیوز و پایه فیوز' } },
+      { slug: 'protection-relay', name: { fa: 'رله حفاظتی و کنترل' } },
+      { slug: 'contactor-bimetal', name: { fa: 'کنتاکتور و بی‌متال' } },
+    ],
+  },
+  {
+    slug: 'measurement-control',
+    name: {
+      fa: 'تجهیزات اندازه‌گیری و کنترل',
+      en: 'Measurement & Control',
+      ar: 'أجهزة القياس والتحكم',
+      af: 'تجهیزات اندازه‌گیری و کنترل',
+    },
+    seo: {
+      fa: 'مولتی‌متر، آمپرمتر و ولت‌متر پنلی، ترانسدیوسر، سنسور، ترموستات و تجهیزات ابزار دقیق صنعتی.',
+      en: 'Multimeters, panel meters, transducers, sensors, thermostats and industrial instrumentation.',
+      ar: 'أجهزة القياس المتعددة ومقاييس اللوحات والمحوّلات وأجهزة الاستشعار والثرموستات وأجهزة القياس الصناعية.',
+      af: 'مولتی‌متر، آمپرمتر و ولت‌متر پنلی، ترانسدیوسر، سنسور و تجهیزات ابزار دقیق صنعتی.',
+    },
+    children: [
+      { slug: 'multimeter-tester', name: { fa: 'مولتی‌متر و تستر' } },
+      { slug: 'panel-meter', name: { fa: 'آمپرمتر و ولت‌متر پنلی' } },
+      { slug: 'transducer', name: { fa: 'ترانسدیوسر' } },
+      { slug: 'sensor-thermostat', name: { fa: 'سنسور و ترموستات' } },
+      { slug: 'industrial-instrumentation', name: { fa: 'تجهیزات ابزار دقیق صنعتی' } },
+    ],
+  },
+  {
+    slug: 'motors-generators-drives',
+    name: {
+      fa: 'موتور، ژنراتور و درایو',
+      en: 'Motors, Generators & Drives',
+      ar: 'المحركات والمولدات ومغيرات السرعة',
+      af: 'موتور، جنراتور و درایو',
+    },
+    seo: {
+      fa: 'الکتروموتور فشار ضعیف و متوسط، دیزل‌ژنراتور، اینورتر VFD و سافت‌استارتر با گارانتی معتبر.',
+      en: 'LV and MV electric motors, diesel generators, VFD inverters and soft starters with valid warranty.',
+      ar: 'محركات كهربائية للجهد المنخفض والمتوسط ومولدات ديزل وعاكسات VFD ومشغلات ناعمة.',
+      af: 'الکتروموتور فشار ضعیف و متوسط، دیزل‌جنراتور، اینورتر VFD و سافت‌استارتر.',
+    },
+    children: [
+      { slug: 'lv-electric-motor', name: { fa: 'الکتروموتور فشار ضعیف' } },
+      { slug: 'mv-electric-motor', name: { fa: 'الکتروموتور فشار متوسط' } },
+      { slug: 'generator-diesel-generator', name: { fa: 'ژنراتور و دیزل‌ژنراتور' } },
+      { slug: 'vfd-soft-starter', name: { fa: 'اینورتر (VFD) و سافت‌استارتر' } },
+    ],
+  },
+  {
+    slug: 'power-backup-energy',
+    name: {
+      fa: 'انرژی و پشتیبان',
+      en: 'Power Backup & Energy',
+      ar: 'الطاقة وأنظمة الاحتياط',
+      af: 'انرژی و پشتیبان',
+    },
+    seo: {
+      fa: 'UPS و باتری، بانک خازنی و اصلاح ضریب قدرت، شارژر باتری و سیستم‌های خورشیدی تجدیدپذیر.',
+      en: 'UPS and batteries, capacitor banks and power factor correction, battery chargers and solar systems.',
+      ar: 'أنظمة UPS والبطاريات وبنوك المكثفات وتصحيح معامل القدرة وشواحن البطاريات والأنظمة الشمسية.',
+      af: 'UPS و باتری، بانک خازنی و اصلاح ضریب قدرت، شارژر باتری و سیستم‌های خورشیدی.',
+    },
+    children: [
+      { slug: 'ups-battery', name: { fa: 'UPS و باتری' } },
+      { slug: 'capacitor-bank-pfc', name: { fa: 'بانک خازنی و اصلاح ضریب قدرت' } },
+      { slug: 'battery-charger', name: { fa: 'شارژر باتری' } },
+      { slug: 'solar-renewable', name: { fa: 'سیستم‌های خورشیدی و تجدیدپذیر' } },
+    ],
+  },
+  {
+    slug: 'lighting',
+    name: { fa: 'روشنایی', en: 'Lighting', ar: 'الإضاءة', af: 'روشنایی' },
+    seo: {
+      fa: 'روشنایی صنعتی، اداری و تجاری، روشنایی خیابانی و چراغ اضطراری با مصرف بهینه.',
+      en: 'Industrial, office and commercial lighting, street lighting and emergency lights with efficient consumption.',
+      ar: 'إضاءة صناعية ومكتبية وتجارية وإضاءة الشوارع ومصابيح الطوارئ بكفاءة عالية.',
+      af: 'روشنایی صنعتی، اداری و تجاری، روشنایی خیابانی و چراغ اضطراری.',
+    },
+    children: [
+      { slug: 'industrial-lighting', name: { fa: 'روشنایی صنعتی (های‌بی، پروژکتور)' } },
+      { slug: 'office-commercial-lighting', name: { fa: 'روشنایی اداری و تجاری' } },
+      { slug: 'street-lighting', name: { fa: 'روشنایی خیابانی' } },
+      { slug: 'emergency-lighting', name: { fa: 'چراغ اضطراری' } },
+    ],
+  },
+  {
+    slug: 'electrical-fittings',
+    name: {
+      fa: 'اتصالات و یراق برقی',
+      en: 'Electrical Fittings',
+      ar: 'التوصيلات والملحقات الكهربائية',
+      af: 'اتصالات و یراق برقی',
+    },
+    seo: {
+      fa: 'ترمینال و کابل‌شو، کانکتور و کلمپ، داکت و ترانکینگ، لوله برقی و تجهیزات ارت و صاعقه‌گیر.',
+      en: 'Terminals and cable lugs, connectors and clamps, ducts and trunking, conduits, earthing and lightning protection.',
+      ar: 'أطراف الكابلات والموصلات والمشابك ومجاري الكابلات والمواسير والتأريض ومانعات الصواعق.',
+      af: 'ترمینال و کابل‌شو، کانکتور و کلمپ، داکت و ترانکینگ، لوله برقی و تجهیزات ارت.',
+    },
+    children: [
+      { slug: 'terminal-cable-lug', name: { fa: 'ترمینال و کابل‌شو' } },
+      { slug: 'connector-clamp', name: { fa: 'کانکتور و کلمپ' } },
+      { slug: 'duct-trunking', name: { fa: 'داکت و ترانکینگ' } },
+      { slug: 'conduit-fittings', name: { fa: 'لوله و اتصالات برقی' } },
+      { slug: 'earthing-lightning', name: { fa: 'ارت و صاعقه‌گیر' } },
+    ],
+  },
+  {
+    slug: 'tools-workshop',
+    name: {
+      fa: 'ابزار و تجهیزات کارگاهی',
+      en: 'Tools & Workshop Equipment',
+      ar: 'الأدوات ومعدات الورش',
+      af: 'ابزار و تجهیزات کارگاهی',
+    },
+    seo: {
+      fa: 'ابزار برقی و دستی برقکار، تجهیزات ایمنی و تست برای کارگاه‌ها و پروژه‌های صنعتی.',
+      en: 'Power and hand tools for electricians, safety and test equipment for workshops and industrial projects.',
+      ar: 'أدوات كهربائية ويدوية للكهربائيين ومعدات السلامة والاختبار للورش والمشاريع الصناعية.',
+      af: 'ابزار برقی و دستی برقکار، تجهیزات ایمنی و تست برای کارگاه‌ها و پروژه‌های صنعتی.',
+    },
+    children: [
+      { slug: 'power-tools', name: { fa: 'ابزار برقی' } },
+      { slug: 'electrician-hand-tools', name: { fa: 'ابزار دستی برقکار' } },
+      { slug: 'safety-test-equipment', name: { fa: 'تجهیزات ایمنی و تست' } },
+    ],
+  },
+  {
+    slug: 'substation-transmission',
+    name: {
+      fa: 'تجهیزات پست و شبکه انتقال',
+      en: 'Substation & Transmission Equipment',
+      ar: 'معدات المحطات الفرعية وشبكات النقل',
+      af: 'تجهیزات پست و شبکه انتقال',
+    },
+    seo: {
+      fa: 'تجهیزات پست فشار قوی: ترانس قدرت، بریکر GIS/AIS، سکسیونر، CT/PT، عایق، بوشینگ و تجهیزات خط انتقال.',
+      en: 'HV substation equipment: power transformers, GIS/AIS breakers, disconnectors, CT/PT, insulators, bushings and transmission line equipment.',
+      ar: 'معدات المحطات الفرعية: محولات القدرة وقواطع GIS/AIS والفاصلات ومحولات CT/PT والعوازل ومعدات خطوط النقل.',
+      af: 'تجهیزات پست فشار قوی: ترانس قدرت، بریکر GIS/AIS، سکسیونر، CT/PT، عایق و بوشینگ.',
+    },
+    children: [
+      { slug: 'substation-power-transformer', name: { fa: 'ترانسفورماتور قدرت پست' } },
+      { slug: 'substation-switchgear-gis-ais', name: { fa: 'بریکر و تجهیزات کلیدزنی پست (GIS/AIS)' } },
+      { slug: 'substation-disconnector-earthing', name: { fa: 'سکسیونر و ارت‌گیر پست' } },
+      { slug: 'substation-ct-pt', name: { fa: 'ترانس جریان و ولتاژ پست' } },
+      { slug: 'substation-insulator-bushing', name: { fa: 'عایق‌ها و بوشینگ پست' } },
+      { slug: 'substation-protection-control', name: { fa: 'تجهیزات حفاظت و کنترل پست' } },
+      { slug: 'transmission-line-equipment', name: { fa: 'سازه و تجهیزات خط انتقال' } },
+    ],
+  },
+]
+
+function categoryLocaleData(
+  node: CategoryNodeSeed,
+  parent: string | number | null,
+  order: number,
+): Record<Locale, Record<string, unknown>> {
+  return perLocale((locale) => {
+    const name = node.name[locale] ?? node.name.fa ?? node.slug
+    const seo = node.seo?.[locale] ?? node.seo?.fa
+    return {
+      name,
+      slug: node.slug,
+      parent: parent ?? undefined,
+      description: richText(seo ?? name, locale),
+      order,
+      channels: ['site'],
+      ...(seo ? { seo: { description: seo } } : {}),
+    }
+  })
+}
+
+async function seedCategories(): Promise<Record<string, string | number>> {
+  const ids: Record<string, string | number> = {}
+  let rootOrder = 0
+  for (const root of CATEGORY_TREE) {
+    rootOrder += 1
+    ids[root.slug] = await createLocalizedDraft(
+      'categories',
+      categoryLocaleData(root, null, rootOrder),
+    )
+    let childOrder = 0
+    for (const child of root.children ?? []) {
+      childOrder += 1
+      ids[child.slug] = await createLocalizedDraft(
+        'categories',
+        categoryLocaleData(child, ids[root.slug], childOrder),
+      )
+    }
+  }
+  return ids
 }
 
 async function seedAdmin() {
@@ -328,62 +621,8 @@ async function seedCatalog() {
     brandIds[slug] = id
   }
 
-  // ---- Categories (roots) ----
-  const categoryFiles: Record<string, string> = {
-    transformer: '/images/categories/transformator.png',
-    cable: '/images/categories/cable.png',
-    protection: '/images/categories/transformator_accesory.png',
-    'switch-socket': '/images/categories/swtich_wall.png',
-    lighting: '/images/categories/lamp.png',
-    panel: '/images/categories/power_cabin.png',
-  }
-  const categoryIds: Record<string, string | number> = {}
-  order = 0
-  for (const [slug, file] of Object.entries(categoryFiles)) {
-    order += 1
-    const image = await uploadMedia(
-      file,
-      perLocale((locale) => localeJson[locale].categories?.[slug]?.title || slug),
-    )
-    const id = await createLocalizedDraft(
-      'categories',
-      perLocale((locale) => ({
-        name: localeJson[locale].categories?.[slug]?.title || slug,
-        slug,
-        description: richText(localeJson[locale].categories?.[slug]?.description || slug, locale),
-        image,
-        order,
-        channels: ['site'],
-      })),
-    )
-    categoryIds[slug] = id
-  }
-
-  // ---- Subcategory example ----
-  const subNames: Record<Locale, string> = {
-    fa: 'کابل قدرت',
-    en: 'Power Cable',
-    ar: 'كابلات الطاقة',
-    af: 'برق کابل',
-  }
-  const subDescriptions: Record<Locale, string> = {
-    fa: 'کابل‌های قدرت فشار ضعیف و متوسط برای شبکه‌های توزیع',
-    en: 'Low and medium voltage power cables for distribution networks',
-    ar: 'كابلات الطاقة ذات الجهد المنخفض والمتوسط لشبكات التوزيع',
-    af: 'د توزیع شبکو لپاره د ټیټ او منځني ولتاژ برقي کابلونه',
-  }
-  const subId = await createLocalizedDraft(
-    'categories',
-    perLocale((locale) => ({
-      name: subNames[locale],
-      slug: 'power-cable',
-      parent: categoryIds.cable,
-      description: richText(subDescriptions[locale], locale),
-      order: 1,
-      channels: ['site'],
-    })),
-  )
-  categoryIds['power-cable'] = subId
+  // ---- Categories (۱۱ دسته اصلی + زیردسته‌ها) — مرجع: docs/azarakhsh-categories.md ----
+  const categoryIds = await seedCategories()
 
   // ---- Products ----
   const productDefs: Array<{
@@ -393,14 +632,14 @@ async function seedCatalog() {
     brand?: string
     order: number
   }> = [
-    { slug: 'distribution-transformer-sample', category: 'transformer', image: '/images/products/transformer.svg', brand: 'parto-electric', order: 1 },
-    { slug: 'power-cable-sample', category: 'power-cable', image: '/images/products/cable.svg', brand: 'gahar-alborz', order: 2 },
-    { slug: 'mcb-sample', category: 'protection', image: '/images/products/mcb.svg', brand: 'dena-electric', order: 3 },
-    { slug: 'wall-socket-sample', category: 'switch-socket', image: '/images/products/socket.svg', brand: 'negin-pasargad', order: 4 },
-    { slug: 'led-lamp-sample', category: 'lighting', image: '/images/products/led.svg', order: 5 },
-    { slug: 'electrical-panel-sample', category: 'panel', image: '/images/products/panel.svg', order: 6 },
-    { slug: 'contactor-sample', category: 'protection', image: '/images/products/contactor.svg', brand: 'dena-electric', order: 7 },
-    { slug: 'surge-protector-sample', category: 'protection', image: '/images/products/surge.svg', brand: 'dena-electric', order: 8 },
+    { slug: 'distribution-transformer-sample', category: 'oil-distribution-transformer', image: '/images/products/transformer.svg', brand: 'parto-electric', order: 1 },
+    { slug: 'power-cable-sample', category: 'lv-power-cable', image: '/images/products/cable.svg', brand: 'gahar-alborz', order: 2 },
+    { slug: 'mcb-sample', category: 'mcb', image: '/images/products/mcb.svg', brand: 'dena-electric', order: 3 },
+    { slug: 'wall-socket-sample', category: 'electrical-fittings', image: '/images/products/socket.svg', brand: 'negin-pasargad', order: 4 },
+    { slug: 'led-lamp-sample', category: 'industrial-lighting', image: '/images/products/led.svg', order: 5 },
+    { slug: 'electrical-panel-sample', category: 'lv-panel', image: '/images/products/panel.svg', order: 6 },
+    { slug: 'contactor-sample', category: 'contactor-bimetal', image: '/images/products/contactor.svg', brand: 'dena-electric', order: 7 },
+    { slug: 'surge-protector-sample', category: 'earthing-lightning', image: '/images/products/surge.svg', brand: 'dena-electric', order: 8 },
   ]
 
   const productIds: Record<string, string | number> = {}
